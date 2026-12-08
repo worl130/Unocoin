@@ -167,7 +167,7 @@ function App() {
                 <div className="confirm-row"><span>Market</span><b>{tradeAsset}/{tradeAsset==="BTS"?"INR":"USDT"}</b></div>
                 <div className="confirm-row"><span>Trading mode</span><b>{tradeMode==="spot"?"Spot":"Fixed duration"}</b></div>
                 {tradeMode==="duration" && <div className="confirm-row"><span>Duration</span><b>{Number(tradeDuration)>=60?(Number(tradeDuration)%60===0?Number(tradeDuration)/60+" min":tradeDuration+" sec"):tradeDuration+" sec"}</b></div>}
-                <div className="confirm-row"><span>Trade amount</span><b>$ ${Math.max(0,Number(tradeAmount)||0).toFixed(2)}</b></div>
+                <div className="confirm-row"><span>Trade amount</span><b>${Math.max(0,Number(tradeAmount)||0).toFixed(2)}</b></div>
                 <div className="confirm-actions"><button className="button button-outline" onClick={()=>setShowConfirm(false)}>Edit order</button><button className={"button "+(tradeSide==="buy"?"trade-buy":"trade-sell")} onClick={()=>{setShowConfirm(false);setTradeNotice("Preview only: final order submission and balance updates will be enabled after secure backend execution is connected.");}}>Confirm order</button></div>
               </div>}
               {tradeNotice && <p className="notice trade-notice" role="status">{tradeNotice}</p>}
