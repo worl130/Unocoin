@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Activity, ArrowDownToLine, ArrowUpFromLine, Bell, ChevronDown, CircleHelp, Eye, EyeOff, Globe2, Menu, Search, ShieldCheck, Sparkles, Wallet, X } from "lucide-react";
+import { Activity, Bell, CircleHelp, Eye, EyeOff, Globe2, Menu, Search, ShieldCheck, Sparkles, Wallet, X, LogOut, UserPlus, Users, Copy, RefreshCw } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 
 const sampleMarkets = [
@@ -11,15 +11,22 @@ const sampleMarkets = [
   ["ADA", "Cardano", "ADA/USDT", "0.4825", "+0.73%", "up"],
   ["BTS", "BitShares", "BTS/INR", "3.842", "+0.34%", "up"]
 ];
-
 const brand = import.meta.env.VITE_BRAND_NAME || "Your Exchange";
-const tagline = import.meta.env.VITE_BRAND_TAGLINE || "Digital assets, made clear";
+const tagline = "Classroom trading simulator";
 
 function App() {
   const [session, setSession] = useState(null);
-  const [balanceVisible, setBalanceVisible] = useState(true);
+  const [profile, setProfile] = useState(null);
   const [query, setQuery] = useState("");
   const [mobileMenu, setMobileMenu] = useState(false);
+  const [authMode, setAuthMode] = useState("signin");
+  const [auth, setAuth] = useState({ name: "", email: "", password: "", invite: "" });
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [students, setStudents] = useState([]);
+  const [inviteCode, setInviteCode] = useState("");
+  const [studentForm, setStudentForm] = useState({ name: "", email: "", password: "", balance: "10000" });
+  const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
     if (!supabase) return;
@@ -28,64 +35,165 @@ function App() {
     return () => listener.subscription.unsubscribe();
   }, []);
 
-  const markets = useMemo(() => sampleMarkets.filter((row) =>
-    row.join(" ").toLowerCase().includes(query.toLowerCase())
-  ), [query]);
+  useEffect(() => {
+    if (!supabase || !session?.user) { setProfile(null); return; }
+    let active = true;
+    supabase.from("profiles").select("id,display_name,role,account_status,virtual_balance").eq("id", session.user.id).single()
+      .then(({ data, error }) => { if (active) { setProfile(data || null); if (error) setNotice(error.message); } });
+    return () => { active = false; };
+  }, [session]);
+
+  const markets = useMemo(() => sampleMarkets.filter((row) => row.join(" ").toLowerCase().includes(query.toLowerCase())), [query]);
+
+  async function submitAuth(e) {
+    e.preventDefault(); setBusy(true); setNotice("");
+    try {
+      if (!isSupabaseConfigured) throw new Error("Authentication is not configured yet. Add the Supabase project URL and publishable key.");
+      if (authMode === "signup") {
+        const { data, error } = await supabase.auth.signUp({
+          email: auth.email.trim(), password: auth.password,
+          options: { data: { display_name: auth.name.trim(), invite_code: auth.invite.trim() } }
+        });
+        if (error) throw error;
+        setNotice(data.session ? "Account created. Welcome to the classroom!" : "Registration received. Check your email to confirm your account before signing in.");
+        setAuthMode("signin");
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({ email: auth.email.trim(), password: auth.password });
+        if (error) throw error;
+        setNotice("Signed in successfully.");
+      }
+    } catch (err) { setNotice(err.message || "Something went wrong."); }
+    finally { setBusy(false); }
+  }
+
+  async function signOut() { await supabase.auth.signOut(); setSession(null); setProfile(null); setStudents([]); setNotice("You have signed out."); }
+
+  async function loadStudents() {
+    if (!supabase) return;
+    setBusy(true);
+    const { data, error } = await supabase.from("profiles").select("id,display_name,role,account_status,virtual_balance,created_at").eq("role", "student").order("created_at", { ascending: false });
+    if (error) setNotice(error.message); else setStudents(data || []);
+    setBusy(false);
+  }
+
+  async function makeInvite() {
+    setBusy(true); setNotice("");
+    const { data, error } = await supabase.rpc("create_classroom_invite", { p_max_uses: 25, p_expires_in_days: 30 });
+    if (error) setNotice(error.message); else { setInviteCode(data); setNotice("Invite code created. Share it only with your students."); }
+    setBusy(false);
+  }
+
+  async function createStudent(e) {
+    e.preventDefault(); setBusy(true); setNotice("");
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-create-student", { body: {
+        display_name: studentForm.name.trim(), email: studentForm.email.trim(),
+        password: studentForm.password, initial_balance: Number(studentForm.balance)
+      }});
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      setNotice("Student account created successfully.");
+      setStudentForm({ name: "", email: "", password: "", balance: "10000" });
+      await loadStudents();
+    } catch (err) { setNotice(err.message || "Could not create the student account."); }
+    finally { setBusy(false); }
+  }
 
   return <div className="app-shell">
     <header className="topbar">
       <a className="brand" href="#"><span className="brand-mark">◆</span><span>{brand}<small>{tagline}</small></span></a>
       <button className="mobile-toggle" onClick={() => setMobileMenu(!mobileMenu)} aria-label="Toggle navigation">{mobileMenu ? <X/> : <Menu/>}</button>
       <nav className={mobileMenu ? "nav-links open" : "nav-links"}>
-        <a className="active" href="#markets">Markets</a><a href="#features">Features</a><a href="#how">How it works</a><a href="#security">Security</a>
+        <a className="active" href="#markets">Markets</a><a href="#features">Learning tools</a><a href="#how">How it works</a>
+        {profile?.role === "admin" && <a href="#admin">Admin</a>}
       </nav>
-      <div className="top-actions"><button className="icon-button" aria-label="Notifications"><Bell size={18}/></button>
-        {session ? <span className="signed-in">{session.user.email}</span> : <a className="button button-outline" href="#account">Sign in</a>}
-        <a className="button button-primary" href="#account">Get started <span>↗</span></a>
+      <div className="top-actions"><span className="demo-pill">CLASSROOM DEMO</span>
+        {session ? <><span className="signed-in">{profile?.display_name || session.user.email}</span><button className="button button-outline" onClick={signOut}>Sign out</button></> : <a className="button button-outline" href="#account">Sign in</a>}
       </div>
     </header>
 
     <main>
       <section className="hero">
-        <div className="hero-copy"><div className="eyebrow"><span className="pulse"/> A clearer way to explore digital assets</div>
-          <h1>Trade with clarity.<br/><em>Move with confidence.</em></h1>
-          <p>Explore digital asset markets through a clean, responsive interface built around transparency and control.</p>
-          <div className="hero-actions"><a className="button button-primary button-large" href="#markets">Explore markets <span>→</span></a><a className="text-link" href="#how">How it works <span>↗</span></a></div>
-          <div className="hero-proof"><span><ShieldCheck size={16}/> Security-minded design</span><span><Activity size={16}/> Market overview</span></div>
+        <div className="hero-copy"><div className="eyebrow"><span className="pulse"/> LEARN MARKETS BY PRACTISING</div>
+          <h1>Learn to trade.<br/><em>Practice with confidence.</em></h1>
+          <p>A classroom trading environment for learning market basics, order placement, portfolio management and risk awareness using virtual funds.</p>
+          <div className="hero-actions"><a className="button button-primary button-large" href="#markets">Explore markets <span>→</span></a><a className="text-link" href="#account">Student sign in <span>↗</span></a></div>
+          <div className="hero-proof"><span><ShieldCheck size={16}/> Teacher-managed</span><span><Activity size={16}/> Practice markets</span><span><Wallet size={16}/> Virtual funds only</span></div>
         </div>
         <div className="hero-panel">
-          <div className="panel-top"><span>Portfolio overview</span><span className="live-tag"><i/> DEMO</span></div>
-          <div className="balance-label">Estimated balance <button className="eye-button" onClick={() => setBalanceVisible(!balanceVisible)}>{balanceVisible ? <Eye size={15}/> : <EyeOff size={15}/>}</button></div>
-          <div className="balance-value">{balanceVisible ? "$12,840.50" : "••••••••" } <small>USD</small></div>
-          <div className="balance-change">＋ 3.24% <span>sample performance</span></div>
-          <div className="mini-chart"><svg viewBox="0 0 440 110" preserveAspectRatio="none" role="img" aria-label="Illustrative portfolio line chart"><defs><linearGradient id="fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#38d6b0" stopOpacity=".28"/><stop offset="1" stopColor="#38d6b0" stopOpacity="0"/></linearGradient></defs><path d="M0 83 C25 75 30 86 55 66 S95 72 120 52 S155 67 180 42 S215 54 240 33 S275 46 300 24 S340 44 365 19 S405 26 440 8 L440 110 L0 110Z" fill="url(#fill)"/><path d="M0 83 C25 75 30 86 55 66 S95 72 120 52 S155 67 180 42 S215 54 240 33 S275 46 300 24 S340 44 365 19 S405 26 440 8" fill="none" stroke="#38d6b0" strokeWidth="2.5"/></svg></div>
-          <div className="panel-foot"><span>Illustrative data only</span><span>Last 30 days</span></div>
+          <div className="panel-top"><span>Classroom portfolio preview</span><span className="live-tag"><i/> SIMULATED</span></div>
+          <div className="balance-label">Practice balance</div>
+          <div className="balance-value">{profile ? Number(profile.virtual_balance || 0).toLocaleString(undefined,{maximumFractionDigits:2}) : "10,000.00"} <small>USD</small></div>
+          <div className="balance-change">Virtual funds <span>for learning only</span></div>
+          <div className="mini-chart"><svg viewBox="0 0 440 110" preserveAspectRatio="none" role="img" aria-label="Illustrative portfolio chart"><defs><linearGradient id="fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#38d6b0" stopOpacity=".28"/><stop offset="1" stopColor="#38d6b0" stopOpacity="0"/></linearGradient></defs><path d="M0 83 C25 75 30 86 55 66 S95 72 120 52 S155 67 180 42 S215 54 240 33 S275 46 300 24 S340 44 365 19 S405 26 440 8 L440 110 L0 110Z" fill="url(#fill)"/><path d="M0 83 C25 75 30 86 55 66 S95 72 120 52 S155 67 180 42 S215 54 240 33 S275 46 300 24 S340 44 365 19 S405 26 440 8" fill="none" stroke="#38d6b0" strokeWidth="2.5"/></svg></div>
+          <div className="panel-foot"><span>Illustrative chart</span><span>Practice environment</span></div>
         </div>
       </section>
 
-      <section className="stat-strip"><div><span>Market pairs</span><strong>26 <small>sample set</small></strong></div><div><span>Platform availability</span><strong>24/7 <small>interface</small></strong></div><div><span>Account protection</span><strong><ShieldCheck size={18}/> Security-first</strong></div><div><span>Built for</span><strong>Web + mobile</strong></div></section>
+      <section className="stat-strip"><div><span>Trading mode</span><strong>Simulation</strong></div><div><span>Market access</span><strong>Teacher managed</strong></div><div><span>Account type</span><strong>Virtual funds</strong></div><div><span>Devices</span><strong>Web + mobile</strong></div></section>
+
+      {session && <section className="section student-panel">
+        <div className="section-heading"><div><div className="eyebrow">STUDENT WORKSPACE</div><h2>Welcome, {profile?.display_name || session.user.email}</h2><p>Your classroom account and practice balance.</p></div><span className="role-tag">{profile?.role || "student"}</span></div>
+        <div className="student-summary"><div><span>Virtual balance</span><strong>{Number(profile?.virtual_balance || 0).toLocaleString(undefined,{maximumFractionDigits:2})} USD</strong></div><div><span>Account status</span><strong>{profile?.account_status || "active"}</strong></div><div><span>Account email</span><strong>{session.user.email}</strong></div></div>
+      </section>}
 
       <section className="section markets-section" id="markets">
-        <div className="section-heading"><div><div className="eyebrow">MARKET OVERVIEW</div><h2>Explore the markets</h2><p>Illustrative prices for layout testing. Connect a market-data provider before displaying live prices.</p></div><a className="text-link" href="#how">View all markets ↗</a></div>
+        <div className="section-heading"><div><div className="eyebrow">MARKET OVERVIEW</div><h2>Practice markets</h2><p>Sample prices for classroom exercises. The teacher will control these values in a later build.</p></div></div>
         <div className="market-toolbar"><div className="market-tabs"><button className="selected">All assets</button><button>Gainers</button><button>Losers</button></div><label className="search-box"><Search size={16}/><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search markets"/></label></div>
         <div className="market-table"><div className="market-row market-header"><span>Asset</span><span>Pair</span><span>Indicative price</span><span>24h change</span><span/></div>
-          {markets.map((row) => <div className="market-row" key={row[0]}><span className="asset-cell"><b className={"coin coin-"+row[0].toLowerCase()}>{row[0].slice(0,1)}</b><span><strong>{row[1]}</strong><small>{row[0]}</small></span></span><span className="pair">{row[2]}</span><strong className="price">{row[3]}</strong><strong className={row[5] === "up" ? "positive" : "negative"}>{row[4]}</strong><a className="trade-link" href="#account">Explore</a></div>)}
+          {markets.map((row) => <div className="market-row" key={row[0]}><span className="asset-cell"><b className={"coin coin-"+row[0].toLowerCase()}>{row[0].slice(0,1)}</b><span><strong>{row[1]}</strong><small>{row[0]}</small></span></span><span className="pair">{row[2]}</span><strong className="price">{row[3]}</strong><strong className={row[5] === "up" ? "positive" : "negative"}>{row[4]}</strong><span className="trade-link">Practice</span></div>)}
           {markets.length === 0 && <div className="empty-state">No matching markets found.</div>}
         </div>
-        <p className="data-note">Demo UI only — no real orders, deposits, withdrawals, balances, or settlement are processed.</p>
+        <p className="data-note">All prices, balances and results in this project are simulated classroom data. No real orders or money are involved.</p>
       </section>
 
-      <section className="feature-grid section" id="features"><div className="section-heading"><div><div className="eyebrow">DESIGNED AROUND YOU</div><h2>A focused trading experience</h2></div></div>
-        <article className="feature-card"><span className="feature-icon"><Activity/></span><h3>Market clarity</h3><p>Organized asset lists and market summaries make it easier to navigate information.</p></article>
-        <article className="feature-card"><span className="feature-icon"><Wallet/></span><h3>Account overview</h3><p>A clear foundation for account balances and activity once secure backend services are configured.</p></article>
-        <article className="feature-card"><span className="feature-icon"><ShieldCheck/></span><h3>Security-minded</h3><p>Built to add authentication, database access policies, and auditable administrative workflows.</p></article>
-      </section>
+      {profile?.role === "admin" && <section className="section admin-section" id="admin">
+        <div className="section-heading"><div><div className="eyebrow">TEACHER CONTROL CENTRE</div><h2>Classroom administration</h2><p>Create student accounts, issue invite codes and review the class roster.</p></div><span className="role-tag admin-tag">ADMIN</span></div>
+        <div className="admin-grid">
+          <article className="admin-card"><h3><UserPlus size={18}/> Create student account</h3><p>Create a login and give the credentials directly to a student.</p>
+            <form className="stack-form" onSubmit={createStudent}>
+              <label>Student name<input required value={studentForm.name} onChange={e=>setStudentForm({...studentForm,name:e.target.value})} placeholder="Full name"/></label>
+              <label>Email address<input required type="email" value={studentForm.email} onChange={e=>setStudentForm({...studentForm,email:e.target.value})} placeholder="student@example.com"/></label>
+              <label>Temporary password<input required minLength="8" value={studentForm.password} onChange={e=>setStudentForm({...studentForm,password:e.target.value})} placeholder="At least 8 characters"/></label>
+              <label>Starting virtual balance (USD)<input required type="number" min="0" step="0.01" value={studentForm.balance} onChange={e=>setStudentForm({...studentForm,balance:e.target.value})}/></label>
+              <button className="button button-primary" disabled={busy}>Create student</button>
+            </form>
+          </article>
+          <article className="admin-card"><h3><Users size={18}/> Classroom invite code</h3><p>Generate a code students can enter when registering themselves.</p>
+            <button className="button button-primary" onClick={makeInvite} disabled={busy}>Generate invite code</button>
+            {inviteCode && <div className="invite-result"><strong>{inviteCode}</strong><button className="icon-button" onClick={()=>navigator.clipboard?.writeText(inviteCode)} aria-label="Copy invite code"><Copy size={16}/></button></div>}
+            <small className="muted">Each code allows up to 25 registrations and expires in 30 days.</small>
+          </article>
+        </div>
+        <div className="roster-head"><h3>Student roster</h3><button className="button button-outline" onClick={loadStudents} disabled={busy}><RefreshCw size={14}/> Refresh list</button></div>
+        <div className="roster-list">{students.map(s=><div className="roster-row" key={s.id}><span><strong>{s.display_name || "Student"}</strong><small>{s.id.slice(0,8)}…</small></span><strong>{Number(s.virtual_balance || 0).toLocaleString()} USD</strong><span className="role-tag">{s.account_status}</span></div>)}{students.length===0 && <p className="muted">Select “Refresh list” to load your students.</p>}</div>
+      </section>}
 
-      <section className="bottom-cta section" id="how"><div><div className="eyebrow">GETTING STARTED</div><h2>Your platform, built step by step.</h2><p>Connect the backend, configure branding, and add each feature in a reviewed development stage.</p></div><a className="button button-primary" href="#account">Configure your platform ↗</a></section>
-      <section className="account-note section" id="account"><div><Sparkles size={18}/> <strong>Account services are not enabled yet.</strong></div><p>{isSupabaseConfigured ? "Supabase keys are present. Authentication screens and account policies will be added in the next build step." : "Add your Supabase URL and publishable key to your local environment and Cloudflare Pages settings to enable backend integration."}</p></section>
+      <section className="feature-grid section" id="features"><div className="section-heading"><div><div className="eyebrow">LEARNING TOOLS</div><h2>Build practical trading skills</h2></div></div>
+        <article className="feature-card"><span className="feature-icon"><Activity/></span><h3>Market understanding</h3><p>Explore assets, price movements and market terminology in a controlled environment.</p></article>
+        <article className="feature-card"><span className="feature-icon"><Wallet/></span><h3>Portfolio practice</h3><p>Learn how virtual balances and trade history can help students understand risk.</p></article>
+        <article className="feature-card"><span className="feature-icon"><ShieldCheck/></span><h3>Teacher oversight</h3><p>Manage classroom access and review student learning activity.</p></article>
+      </section>
+      <section className="bottom-cta section" id="how"><div><div className="eyebrow">CLASSROOM MODE</div><h2>Learn by doing, without real money.</h2><p>This is an educational simulator. Market values and account balances are virtual.</p></div><a className="button button-primary" href="#account">Student access ↗</a></section>
+
+      <section className="account-note section" id="account">
+        <div><Sparkles size={18}/> <strong>{session ? "You are signed in." : "Classroom account access"}</strong></div>
+        {!session ? <div className="auth-card">
+          <div className="auth-heading"><h3>{authMode === "signin" ? "Sign in to your classroom" : "Create a student account"}</h3><p>{authMode === "signin" ? "Use the account details provided by your teacher, or register with an invite code." : "Self-registration requires a valid classroom invite code."}</p></div>
+          <div className="auth-switch"><button className={authMode==="signin"?"active":""} onClick={()=>{setAuthMode("signin");setNotice("");}}>Sign in</button><button className={authMode==="signup"?"active":""} onClick={()=>{setAuthMode("signup");setNotice("");}}>Register with invite code</button></div>
+          <form className="stack-form" onSubmit={submitAuth}>
+            {authMode==="signup" && <label>Full name<input required value={auth.name} onChange={e=>setAuth({...auth,name:e.target.value})} placeholder="Your name"/></label>}
+            <label>Email address<input required type="email" value={auth.email} onChange={e=>setAuth({...auth,email:e.target.value})} placeholder="you@example.com"/></label>
+            <label>Password<div className="password-wrap"><input required minLength="8" type={showPassword?"text":"password"} value={auth.password} onChange={e=>setAuth({...auth,password:e.target.value})} placeholder="At least 8 characters"/><button type="button" onClick={()=>setShowPassword(!showPassword)}>{showPassword?<EyeOff size={16}/>:<Eye size={16}/>}</button></div></label>
+            {authMode==="signup" && <label>Classroom invite code<input required value={auth.invite} onChange={e=>setAuth({...auth,invite:e.target.value})} placeholder="Enter the code from your teacher"/></label>}
+            <button className="button button-primary" disabled={busy}>{busy?"Please wait…":authMode==="signin"?"Sign in":"Create student account"}</button>
+          </form>
+        </div> : <p className="muted">Your account is connected. Use the sign out button in the top bar when finished.</p>}
+        {notice && <p className="notice" role="status">{notice}</p>}
+        {!isSupabaseConfigured && <p className="notice">Supabase credentials are not configured in this deployment yet. Authentication will become available after backend setup.</p>}
+      </section>
     </main>
-    <footer><a className="brand" href="#"><span className="brand-mark">◆</span><span>{brand}<small>{tagline}</small></span></a><span>© {new Date().getFullYear()} {brand}. Interface foundation.</span><span className="footer-links"><a href="#security">Security</a><a href="#account">Support <CircleHelp size={13}/></a><a href="#markets"><Globe2 size={13}/> Global</a></span></footer>
+    <footer><a className="brand" href="#"><span className="brand-mark">◆</span><span>{brand}<small>{tagline}</small></span></a><span>© {new Date().getFullYear()} {brand}. Classroom simulator.</span><span className="footer-links"><a href="#features">Learning tools</a><a href="#account">Account <CircleHelp size={13}/></a><a href="#markets"><Globe2 size={13}/> Markets</a></span></footer>
   </div>;
 }
-
 export default App;
