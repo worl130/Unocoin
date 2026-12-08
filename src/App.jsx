@@ -12,7 +12,7 @@ const sampleMarkets = [
   ["BTS", "BitShares", "BTS/INR", "3.842", "+0.34%", "up"]
 ];
 const brand = import.meta.env.VITE_BRAND_NAME || "Your Exchange";
-const tagline = "Classroom trading simulator";
+const tagline = "Digital asset learning platform";
 
 function App() {
   const [session, setSession] = useState(null);
@@ -27,6 +27,12 @@ function App() {
   const [inviteCode, setInviteCode] = useState("");
   const [studentForm, setStudentForm] = useState({ name: "", email: "", password: "", balance: "10000" });
   const [showPassword, setShowPassword] = useState(false);
+  const [tradeMode, setTradeMode] = useState("spot");
+  const [tradeSide, setTradeSide] = useState("buy");
+  const [tradeAsset, setTradeAsset] = useState("BTC");
+  const [tradeAmount, setTradeAmount] = useState("100");
+  const [tradeDuration, setTradeDuration] = useState("60");
+  const [tradeNotice, setTradeNotice] = useState("");
 
   useEffect(() => {
     if (!supabase) return;
@@ -107,7 +113,7 @@ function App() {
         <a className="active" href="#markets">Markets</a><a href="#features">Learning tools</a><a href="#how">How it works</a>
         {profile?.role === "admin" && <a href="#admin">Admin</a>}
       </nav>
-      <div className="top-actions"><span className="demo-pill">CLASSROOM DEMO</span>
+      <div className="top-actions"><span className="demo-pill">LEARNING ACCOUNT</span>
         {session ? <><span className="signed-in">{profile?.display_name || session.user.email}</span><button className="button button-outline" onClick={signOut}>Sign out</button></> : <a className="button button-outline" href="#account">Sign in</a>}
       </div>
     </header>
@@ -121,7 +127,7 @@ function App() {
           <div className="hero-proof"><span><ShieldCheck size={16}/> Teacher-managed</span><span><Activity size={16}/> Practice markets</span><span><Wallet size={16}/> Virtual funds only</span></div>
         </div>
         <div className="hero-panel">
-          <div className="panel-top"><span>Classroom portfolio preview</span><span className="live-tag"><i/> SIMULATED</span></div>
+          <div className="panel-top"><span>Classroom portfolio preview</span><span className="live-tag"><i/> MARKET PREVIEW</span></div>
           <div className="balance-label">Practice balance</div>
           <div className="balance-value">{profile ? Number(profile.virtual_balance || 0).toLocaleString(undefined,{maximumFractionDigits:2}) : "10,000.00"} <small>USD</small></div>
           <div className="balance-change">Virtual funds <span>for learning only</span></div>
@@ -130,11 +136,39 @@ function App() {
         </div>
       </section>
 
-      <section className="stat-strip"><div><span>Trading mode</span><strong>Simulation</strong></div><div><span>Market access</span><strong>Teacher managed</strong></div><div><span>Account type</span><strong>Virtual funds</strong></div><div><span>Devices</span><strong>Web + mobile</strong></div></section>
+      <section className="stat-strip"><div><span>Trading mode</span><strong>Practice markets</strong></div><div><span>Market access</span><strong>Teacher managed</strong></div><div><span>Account type</span><strong>Virtual funds</strong></div><div><span>Devices</span><strong>Web + mobile</strong></div></section>
 
       {session && <section className="section student-panel">
         <div className="section-heading"><div><div className="eyebrow">STUDENT WORKSPACE</div><h2>Welcome, {profile?.display_name || session.user.email}</h2><p>Your classroom account and practice balance.</p></div><span className="role-tag">{profile?.role || "student"}</span></div>
-        <div className="student-summary"><div><span>Virtual balance</span><strong>{Number(profile?.virtual_balance || 0).toLocaleString(undefined,{maximumFractionDigits:2})} USD</strong></div><div><span>Account status</span><strong>{profile?.account_status || "active"}</strong></div><div><span>Account email</span><strong>{session.user.email}</strong></div></div>
+        <div className="student-summary"><div><span>Available balance</span><strong>{Number(profile?.virtual_balance || 0).toLocaleString(undefined,{maximumFractionDigits:2})} USD</strong></div><div><span>Account status</span><strong>{profile?.account_status || "active"}</strong></div><div><span>Account email</span><strong>{session.user.email}</strong></div></div>
+        <div className="portfolio-block">
+          <div className="portfolio-heading"><div><div className="eyebrow">MY PORTFOLIO</div><h3>Asset holdings</h3><p>Portfolio layout preview — holdings will connect to the secure ledger.</p></div><span className="portfolio-total">Portfolio value <strong>$10,000.00</strong></span></div>
+          <div className="holdings-grid">
+            {[["BTC","Bitcoin","0.0842","$5,672.60","+2.41%"],["ETH","Ethereum","0.82","$2,887.88","+1.82%"],["USDT","Tether","1,439.52","$1,439.52","0.00%"]].map((a)=><div className="holding-card" key={a[0]}><span className={"coin coin-"+a[0].toLowerCase()}>{a[0].slice(0,1)}</span><div className="holding-name"><strong>{a[1]}</strong><small>{a[0]}</small></div><div className="holding-amount"><strong>{a[2]} {a[0]}</strong><small>{a[3]}</small></div><b className="positive">{a[4]}</b></div>)}
+          </div>
+        </div>
+        <div className="trading-workspace">
+          <div className="portfolio-heading"><div><div className="eyebrow">TRADE WORKSPACE</div><h3>Place an order</h3><p>Choose your market, direction and trade settings.</p></div><span className="connection-tag"><i/> MARKET PREVIEW</span></div>
+          <div className="trade-mode-switch"><button className={tradeMode==="spot"?"active":""} onClick={()=>{setTradeMode("spot");setTradeNotice("");}}>Spot</button><button className={tradeMode==="duration"?"active":""} onClick={()=>{setTradeMode("duration");setTradeNotice("");}}>Fixed duration</button></div>
+          <div className="trade-layout">
+            <div className="trade-form">
+              <label>Trading pair<select value={tradeAsset} onChange={e=>setTradeAsset(e.target.value)}><option value="BTC">BTC / USDT</option><option value="ETH">ETH / USDT</option><option value="BNB">BNB / USDT</option><option value="SOL">SOL / USDT</option><option value="BTS">BTS / INR</option></select></label>
+              <div className="trade-direction"><button className={tradeSide==="buy"?"buy active":"buy"} onClick={()=>setTradeSide("buy")}>Buy</button><button className={tradeSide==="sell"?"sell active":"sell"} onClick={()=>setTradeSide("sell")}>Sell</button></div>
+              {tradeMode==="spot" ? <label>Order type<select><option>Market order</option><option>Limit order</option></select></label> : <label>Duration<select value={tradeDuration} onChange={e=>setTradeDuration(e.target.value)}><option value="30">30 seconds</option><option value="60">60 seconds</option><option value="120">120 seconds</option><option value="180">3 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select></label>}
+              <label>Trade amount (USDT)<input type="number" min="1" step="0.01" value={tradeAmount} onChange={e=>setTradeAmount(e.target.value)}/></label>
+              <div className="trade-estimate"><span>Estimated order value</span><strong>$ {Math.max(0,Number(tradeAmount)||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</strong><small>Backend validation and execution will be connected before live order placement.</small></div>
+              <button className={"button trade-submit "+(tradeSide==="buy"?"trade-buy":"trade-sell")} onClick={()=>setTradeNotice("Preview only: order execution is not connected yet. No order or balance change was made.")}>Review {tradeSide} order</button>
+              {tradeNotice && <p className="notice trade-notice" role="status">{tradeNotice}</p>}
+            </div>
+            <div className="trade-market-panel">
+              <div className="market-panel-top"><span>{tradeAsset} / {tradeAsset==="BTS"?"INR":"USDT"}</span><span className="live-tag"><i/> MARKET WATCH</span></div>
+              <strong className="market-panel-price">{tradeAsset==="BTC"?"67,420.50":tradeAsset==="ETH"?"3,521.80":tradeAsset==="BNB"?"602.14":tradeAsset==="SOL"?"182.36":"3.842"}</strong>
+              <span className="positive">+2.41% <small>Indicative movement</small></span>
+              <div className="market-spark"><svg viewBox="0 0 420 120" preserveAspectRatio="none"><path d="M0 96 C25 88 34 100 58 76 S94 86 120 61 S155 75 184 48 S215 64 245 39 S282 52 310 28 S345 42 372 19 S400 24 420 8" fill="none" stroke="#43d6ac" strokeWidth="3"/></svg></div>
+              <div className="market-panel-stats"><span>24h high <b>68,190.00</b></span><span>24h low <b>65,820.00</b></span><span>24h volume <b>1,284.6 BTC</b></span></div>
+            </div>
+          </div>
+        </div>
       </section>}
 
       <section className="section markets-section" id="markets">
