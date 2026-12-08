@@ -112,3 +112,21 @@
 .confirm-actions button{cursor:pointer;border:1px solid var(--line)}
 @keyframes confirmIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:420px){.confirm-actions{grid-template-columns:1fr}}
+
+/* Dedicated account access pages */
+.auth-route-shell{min-height:100vh;display:flex;flex-direction:column;background:radial-gradient(ellipse at 18% 20%,#163b3a55,transparent 38%),#08111d;color:#edf4ff}
+.auth-route-header{height:78px;padding:0 clamp(20px,6vw,84px);display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);background:#091421cc}
+.auth-route-header>a:last-child{color:#9db0c6;font-size:12px;text-decoration:none}
+.auth-route-main{width:min(1080px,calc(100% - 40px));margin:auto;display:grid;grid-template-columns:1fr minmax(330px,440px);gap:clamp(35px,8vw,110px);align-items:center;padding:70px 0}
+.auth-route-aside h1{font:800 clamp(36px,5vw,58px)/1.08 Manrope;margin:18px 0;color:#f4f8ff;letter-spacing:-2px}
+.auth-route-aside p{max-width:410px;color:#91a2b8;font-size:14px;line-height:1.8}
+.auth-route-card{width:100%;padding:27px;background:linear-gradient(150deg,#142437,#0d1827);border:1px solid #34475d;border-radius:16px;box-shadow:0 24px 70px #0006}
+.auth-route-card h3{font:700 22px Manrope;margin:0 0 8px}
+.auth-route-card .auth-switch{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:18px 0}
+.auth-route-card .auth-switch a{display:block;text-align:center;text-decoration:none;padding:11px;border-radius:8px;border:1px solid var(--line);color:#9babc0;font-size:11px}
+.auth-route-card .auth-switch a:first-child{background:#18352f;color:#71e3c4;border-color:#3bd6b25c}
+.auth-benefit{display:flex;align-items:center;gap:10px;color:#b7c6d9;font-size:12px;margin-top:18px}
+.auth-benefit svg{color:#50d9b7}
+.auth-route-footer{display:flex;justify-content:space-between;padding:20px clamp(20px,6vw,84px);border-top:1px solid var(--line);color:#74859a;font-size:11px}
+.auth-route-footer a{color:#a9b8ca;text-decoration:none}
+@media(max-width:760px){.auth-route-main{grid-template-columns:1fr;gap:28px;padding:36px 0}.auth-route-aside h1{font-size:38px}.auth-route-aside p{font-size:12px}.auth-route-card{padding:20px}.auth-route-header{height:66px}}
