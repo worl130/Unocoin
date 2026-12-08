@@ -72,6 +72,7 @@ function App() {
         const { error } = await supabase.auth.signInWithPassword({ email: auth.email.trim(), password: auth.password });
         if (error) throw error;
         setNotice("Signed in successfully.");
+        window.history.replaceState({}, "", "/");
       }
     } catch (err) { setNotice(err.message || "Something went wrong."); }
     finally { setBusy(false); }
