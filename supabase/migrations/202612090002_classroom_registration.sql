@@ -35,12 +35,23 @@ create table if not exists public.classroom_admin_bootstrap (
 );
 alter table public.classroom_admin_bootstrap enable row level security;
 
--- Students can see only their own profile. Teachers can see the classroom roster.
+-- SECURITY DEFINER helper avoids recursive profile RLS checks.
+create or replace function public.is_classroom_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select exists (select 1 from public.profiles where id = auth.uid() and role = 'admin' and account_status = 'active');
+$;
+revoke all on function public.is_classroom_admin() from public;
+grant execute on function public.is_classroom_admin() to authenticated;
+
+-- Students see their own profile; teachers can see the classroom roster.
 drop policy if exists profiles_admin_read_roster on public.profiles;
 create policy profiles_admin_read_roster on public.profiles
-  for select to authenticated using (
-    exists (select 1 from public.profiles me where me.id = auth.uid() and me.role = 'admin')
-  );
+  for select to authenticated using (public.is_classroom_admin());
 
 create or replace function public.check_classroom_invite(p_code text)
 returns boolean
@@ -125,8 +136,7 @@ for each row execute procedure public.handle_new_user();
 drop policy if exists profiles_admin_update_students on public.profiles;
 create policy profiles_admin_update_students on public.profiles
   for update to authenticated using (
-    exists (select 1 from public.profiles me where me.id = auth.uid() and me.role = 'admin')
-    and role = 'student'
+    public.is_classroom_admin() and role = 'student'
   ) with check (role = 'student');
 
 -- Bootstrap instructions:
