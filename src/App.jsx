@@ -59,14 +59,14 @@ function App() {
     e.preventDefault(); setBusy(true); setNotice("");
     try {
       if (!isSupabaseConfigured) throw new Error("Authentication is not configured yet. Add the Supabase project URL and publishable key.");
-      if (window.location.pathname === "/signup" || authMode === "signup") {
+      if (new URLSearchParams(window.location.search).get("page") === "signup" || authMode === "signup") {
         const { data, error } = await supabase.auth.signUp({
           email: auth.email.trim(), password: auth.password,
           options: { data: { display_name: auth.name.trim(), invite_code: auth.invite.trim() } }
         });
         if (error) throw error;
         setNotice(data.session ? "Account created successfully." : "Registration received. Check your email to confirm your account.");
-        window.history.replaceState({}, "", "/signin");
+        window.history.replaceState({}, "", "/?page=signin");
         setAuthMode("signin");
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email: auth.email.trim(), password: auth.password });
@@ -114,7 +114,7 @@ function App() {
   if (window.location.pathname === "/signin" || window.location.pathname === "/signup") return <div className="auth-route-shell">
     <header className="auth-route-header"><a className="brand" href="/"><span className="brand-mark">◆</span><span>{brand}<small>{tagline}</small></span></a><a href="/">← Markets</a></header>
     <main className="auth-route-main"><div className="auth-route-aside"><div className="eyebrow">ACCOUNT ACCESS</div><h1>{authPageMode === "signin" ? "Welcome back." : "Create your account."}</h1><p>Access your markets, portfolio and trading workspace.</p></div>
-      <div className="auth-card auth-route-card"><h3>{authPageMode === "signin" ? "Sign in" : "Create account"}</h3><div className="auth-switch"><a href="/signin">Sign in</a><a href="/signup">Create account</a></div>
+      <div className="auth-card auth-route-card"><h3>{authPageMode === "signin" ? "Sign in" : "Create account"}</h3><div className="auth-switch"><a href="/?page=signin">Sign in</a><a href="/?page=signup">Create account</a></div>
         <form className="stack-form" onSubmit={submitAuth}>
           {authPageMode === "signup" && <label>Full name<input required value={auth.name} onChange={e=>setAuth({...auth,name:e.target.value})}/></label>}
           <label>Email address<input required type="email" value={auth.email} onChange={e=>setAuth({...auth,email:e.target.value})}/></label>
@@ -250,23 +250,8 @@ function App() {
       </section>
       <section className="bottom-cta section" id="how"><div><div className="eyebrow">YOUR MARKETS. YOUR WORKSPACE.</div><h2>Make informed market decisions.</h2><p>Explore the interface, review available markets and manage your account.</p></div><a className="button button-primary" href="/signup">Create account ↗</a></section>
 
-      <section className="account-note section" id="account">
-        <div><Sparkles size={18}/> <strong>{session ? "You are signed in." : "Account access"}</strong></div>
-        {!session ? <div className="auth-card">
-          <div className="auth-heading"><h3>{authMode === "signin" ? "Sign in" : "Create account"}</h3><p>{authMode === "signin" ? "Enter your account credentials to continue." : "Create an account with a valid access code."}</p></div>
-          <div className="auth-switch"><button className={authMode==="signin"?"active":""} onClick={()=>{setAuthMode("signin");setNotice("");}}>Sign in</button><button className={authMode==="signup"?"active":""} onClick={()=>{setAuthMode("signup");setNotice("");}}>Register with invite code</button></div>
-          <form className="stack-form" onSubmit={submitAuth}>
-            {authMode==="signup" && <label>Full name<input required value={auth.name} onChange={e=>setAuth({...auth,name:e.target.value})} placeholder="Your name"/></label>}
-            <label>Email address<input required type="email" value={auth.email} onChange={e=>setAuth({...auth,email:e.target.value})} placeholder="you@example.com"/></label>
-            <label>Password<div className="password-wrap"><input required minLength="8" type={showPassword?"text":"password"} value={auth.password} onChange={e=>setAuth({...auth,password:e.target.value})} placeholder="At least 8 characters"/><button type="button" onClick={()=>setShowPassword(!showPassword)}>{showPassword?<EyeOff size={16}/>:<Eye size={16}/>}</button></div></label>
-            {authMode==="signup" && <label>Access code<input required value={auth.invite} onChange={e=>setAuth({...auth,invite:e.target.value})} placeholder="Enter your access code"/></label>}
-            <button className="button button-primary" disabled={busy}>{busy?"Please wait…":authMode==="signin"?"Sign in":"Create account"}</button>
-          </form>
-        </div> : <p className="muted">Your account is connected. Use the sign out button in the top bar when finished.</p>}
-        {notice && <p className="notice" role="status">{notice}</p>}
-        {!isSupabaseConfigured && <p className="notice">Supabase credentials are not configured in this deployment yet. Authentication will become available after backend setup.</p>}
-      </section>
-    </main>
+      {session && <section className="account-note section" id="account"><div><Sparkles size={18}/> <strong>Account connected</strong></div><p className="muted">Manage your account from the dashboard.</p></section>}
+/main>
     <footer><a className="brand" href="#"><span className="brand-mark">◆</span><span>{brand}<small>{tagline}</small></span></a><span>© {new Date().getFullYear()} {brand}. Digital asset platform.</span><span className="footer-links"><a href="#features">Platform</a><a href="/signin">Account <CircleHelp size={13}/></a><a href="#markets"><Globe2 size={13}/> Markets</a></span></footer>
   </div>;
 }
