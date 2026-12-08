@@ -129,7 +129,7 @@ function App() {
       <a className="brand" href="#"><span className="brand-mark">◆</span><span>{brand}<small>{tagline}</small></span></a>
       <button className="mobile-toggle" onClick={() => setMobileMenu(!mobileMenu)} aria-label="Toggle navigation">{mobileMenu ? <X/> : <Menu/>}</button>
       <nav className={mobileMenu ? "nav-links open" : "nav-links"}>
-        <a className="active" href="#markets">Markets</a><a href="#features">Platform</a><a href="#how">How it works</a>
+        <a className="active" href="#markets">Markets</a><a href="#features">Platform</a><a href="#how">About</a>
         {profile?.role === "admin" && <a href="#admin">Admin</a>}
       </nav>
       <div className="top-actions"><span className="demo-pill">MARKET ACCESS</span>
@@ -146,7 +146,7 @@ function App() {
           <div className="hero-proof"><span><ShieldCheck size={16}/> Secure account access</span><span><Activity size={16}/> Markets</span><span><Wallet size={16}/> Portfolio tools</span></div>
         </div>
         <div className="hero-panel">
-          <div className="panel-top"><span>Account overview</span><span className="live-tag"><i/> MARKET PREVIEW</span></div>
+          <div className="panel-top"><span>Account overview</span><span className="live-tag"><i/> MARKET DATA</span></div>
           <div className="balance-label">Available balance</div>
           <div className="balance-value">{profile ? Number(profile.virtual_balance || 0).toLocaleString(undefined,{maximumFractionDigits:2}) : "10,000.00"} <small>USD</small></div>
           <div className="balance-change">Account balance <span>overview</span></div>
@@ -167,7 +167,7 @@ function App() {
           </div>
         </div>
         <div className="trading-workspace">
-          <div className="portfolio-heading"><div><div className="eyebrow">TRADE WORKSPACE</div><h3>Place an order</h3><p>Choose your market, direction and trade settings.</p></div><span className="connection-tag"><i/> MARKET PREVIEW</span></div>
+          <div className="portfolio-heading"><div><div className="eyebrow">TRADE WORKSPACE</div><h3>Place an order</h3><p>Choose your market, direction and trade settings.</p></div><span className="connection-tag"><i/> MARKET DATA</span></div>
           <div className="trade-mode-switch"><button className={tradeMode==="spot"?"active":""} onClick={()=>{setTradeMode("spot");setTradeNotice("");}}>Spot</button><button className={tradeMode==="duration"?"active":""} onClick={()=>{setTradeMode("duration");setTradeNotice("");}}>Fixed duration</button></div>
           <div className="trade-layout">
             <div className="trade-form">
