@@ -89,7 +89,7 @@ function App() {
   async function makeInvite() {
     setBusy(true); setNotice("");
     const { data, error } = await supabase.rpc("create_classroom_invite", { p_max_uses: 25, p_expires_in_days: 30 });
-    if (error) setNotice(error.message); else { setInviteCode(data); setNotice("Invite code created. Share it only with your students."); }
+    if (error) setNotice(error.message); else { setInviteCode(data); setNotice("Invite code created. Share it only with authorized users."); }
     setBusy(false);
   }
 
@@ -102,7 +102,7 @@ function App() {
       }});
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
-      setNotice("Student account created successfully.");
+      setNotice("Account created successfully.");
       setStudentForm({ name: "", email: "", password: "", balance: "10000" });
       await loadStudents();
     } catch (err) { setNotice(err.message || "Could not create the user account."); }
@@ -127,7 +127,7 @@ function App() {
       <a className="brand" href="#"><span className="brand-mark">◆</span><span>{brand}<small>{tagline}</small></span></a>
       <button className="mobile-toggle" onClick={() => setMobileMenu(!mobileMenu)} aria-label="Toggle navigation">{mobileMenu ? <X/> : <Menu/>}</button>
       <nav className={mobileMenu ? "nav-links open" : "nav-links"}>
-        <a className="active" href="#markets">Markets</a><a href="#features">Learning tools</a><a href="#how">How it works</a>
+        <a className="active" href="#markets">Markets</a><a href="#features">Platform</a><a href="#how">How it works</a>
         {profile?.role === "admin" && <a href="#admin">Admin</a>}
       </nav>
       <div className="top-actions"><span className="demo-pill">MARKET ACCESS</span>
@@ -141,7 +141,7 @@ function App() {
           <h1>Trade the market.<br/><em>Own your strategy.</em></h1>
           <p>Explore digital asset markets, manage your portfolio and use a streamlined trading workspace with market interface feedback.</p>
           <div className="hero-actions"><a className="button button-primary button-large" href="#markets">Explore markets <span>→</span></a><a className="text-link" href="/signin">Account sign in <span>↗</span></a></div>
-          <div className="hero-proof"><span><ShieldCheck size={16}/> Secure account access</span><span><Activity size={16}/> Market insights</span><span><Wallet size={16}/> Portfolio tools</span></div>
+          <div className="hero-proof"><span><ShieldCheck size={16}/> Secure account access</span><span><Activity size={16}/> Markets</span><span><Wallet size={16}/> Portfolio tools</span></div>
         </div>
         <div className="hero-panel">
           <div className="panel-top"><span>Account overview</span><span className="live-tag"><i/> MARKET PREVIEW</span></div>
@@ -149,17 +149,17 @@ function App() {
           <div className="balance-value">{profile ? Number(profile.virtual_balance || 0).toLocaleString(undefined,{maximumFractionDigits:2}) : "10,000.00"} <small>USD</small></div>
           <div className="balance-change">Account balance <span>overview</span></div>
           <div className="mini-chart"><svg viewBox="0 0 440 110" preserveAspectRatio="none" role="img" aria-label="Illustrative portfolio chart"><defs><linearGradient id="fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#38d6b0" stopOpacity=".28"/><stop offset="1" stopColor="#38d6b0" stopOpacity="0"/></linearGradient></defs><path d="M0 83 C25 75 30 86 55 66 S95 72 120 52 S155 67 180 42 S215 54 240 33 S275 46 300 24 S340 44 365 19 S405 26 440 8 L440 110 L0 110Z" fill="url(#fill)"/><path d="M0 83 C25 75 30 86 55 66 S95 72 120 52 S155 67 180 42 S215 54 240 33 S275 46 300 24 S340 44 365 19 S405 26 440 8" fill="none" stroke="#38d6b0" strokeWidth="2.5"/></svg></div>
-          <div className="panel-foot"><span>Illustrative chart</span><span>Practice environment</span></div>
+          <div className="panel-foot"><span>Illustrative chart</span><span>Account environment</span></div>
         </div>
       </section>
 
-      <section className="stat-strip"><div><span>Trading mode</span><strong>Market insights</strong></div><div><span>Market access</span><strong>Market hours</strong></div><div><span>Account type</span><strong>Personal account</strong></div><div><span>Devices</span><strong>Web + mobile</strong></div></section>
+      <section className="stat-strip"><div><span>Trading mode</span><strong>Markets</strong></div><div><span>Market access</span><strong>Market hours</strong></div><div><span>Account type</span><strong>Personal account</strong></div><div><span>Devices</span><strong>Web + mobile</strong></div></section>
 
       {session && <section className="section student-panel" id="trade">
-        <div className="section-heading"><div><div className="eyebrow">ACCOUNT OVERVIEW</div><h2>Welcome, {profile?.display_name || session.user.email}</h2><p>Your account summary and available balance.</p></div><span className="role-tag">{profile?.role || "student"}</span></div>
+        <div className="section-heading"><div><div className="eyebrow">ACCOUNT OVERVIEW</div><h2>Welcome, {profile?.display_name || session.user.email}</h2><p>Your account summary and portfolio balance.</p></div><span className="role-tag">{profile?.role || "student"}</span></div>
         <div className="student-summary"><div><span>Available balance</span><strong>{Number(profile?.virtual_balance || 0).toLocaleString(undefined,{maximumFractionDigits:2})} USD</strong></div><div><span>Account status</span><strong>{profile?.account_status || "active"}</strong></div><div><span>Account email</span><strong>{session.user.email}</strong></div></div>
         <div className="portfolio-block">
-          <div className="portfolio-heading"><div><div className="eyebrow">MY PORTFOLIO</div><h3>Asset holdings</h3><p>Portfolio layout preview — holdings will connect to the secure ledger.</p></div><span className="portfolio-total">Portfolio value <strong>$10,000.00</strong></span></div>
+          <div className="portfolio-heading"><div><div className="eyebrow">MY PORTFOLIO</div><h3>Asset holdings</h3><p>Portfolio overview.</p></div><span className="portfolio-total">Portfolio value <strong>$10,000.00</strong></span></div>
           <div className="holdings-grid">
             {[["BTC","Bitcoin","0.0842","$5,672.60","+2.41%"],["ETH","Ethereum","0.82","$2,887.88","+1.82%"],["USDT","Tether","1,439.52","$1,439.52","0.00%"]].map((a)=><div className="holding-card" key={a[0]}><span className={"coin coin-"+a[0].toLowerCase()}>{a[0].slice(0,1)}</span><div className="holding-name"><strong>{a[1]}</strong><small>{a[0]}</small></div><div className="holding-amount"><strong>{a[2]} {a[0]}</strong><small>{a[3]}</small></div><b className="positive">{a[4]}</b></div>)}
           </div>
@@ -173,7 +173,7 @@ function App() {
               <div className="trade-direction"><button className={tradeSide==="buy"?"buy active":"buy"} onClick={()=>setTradeSide("buy")}>Buy</button><button className={tradeSide==="sell"?"sell active":"sell"} onClick={()=>setTradeSide("sell")}>Sell</button></div>
               {tradeMode==="spot" ? <label>Order type<select><option>Market order</option><option>Limit order</option></select></label> : <label>Duration<select value={tradeDuration} onChange={e=>setTradeDuration(e.target.value)}><option value="30">30 seconds</option><option value="60">60 seconds</option><option value="120">120 seconds</option><option value="180">3 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select></label>}
               <label>Trade amount (USDT)<input type="number" min="1" step="0.01" value={tradeAmount} onChange={e=>setTradeAmount(e.target.value)}/></label>
-              <div className="trade-estimate"><span>Estimated order value</span><strong>$ {Math.max(0,Number(tradeAmount)||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</strong><small>Backend validation and execution will be connected before live order placement.</small></div>
+              <div className="trade-estimate"><span>Estimated order value</span><strong>$ {Math.max(0,Number(tradeAmount)||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</strong><small>Order validation and execution are being prepared.</small></div>
               <button className={"button trade-submit "+(tradeSide==="buy"?"trade-buy":"trade-sell")} onClick={()=>{setShowConfirm(true);setTradeNotice("");}}>Review {tradeSide} order</button>
               {showConfirm && <div className="order-confirm-panel">
                 <div className="confirm-heading"><span className="eyebrow">ORDER REVIEW</span><strong>Confirm your {tradeSide.toUpperCase()} order</strong></div>
@@ -197,49 +197,49 @@ function App() {
       </section>}
 
       <section className="section markets-section" id="markets">
-        <div className="section-heading"><div><div className="eyebrow">MARKET OVERVIEW</div><h2>Market insights</h2><p>Sample prices for classroom exercises. The teacher will control these values in a later build.</p></div></div>
+        <div className="section-heading"><div><div className="eyebrow">MARKET OVERVIEW</div><h2>Markets</h2><p>Market quotes are illustrative and managed within this platform.</p></div></div>
         <div className="market-toolbar"><div className="market-tabs"><button className="selected">All assets</button><button>Gainers</button><button>Losers</button></div><label className="search-box"><Search size={16}/><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search markets"/></label></div>
         <div className="market-table"><div className="market-row market-header"><span>Asset</span><span>Pair</span><span>Indicative price</span><span>24h change</span><span/></div>
-          {markets.map((row) => <div className="market-row" key={row[0]}><span className="asset-cell"><b className={"coin coin-"+row[0].toLowerCase()}>{row[0].slice(0,1)}</b><span><strong>{row[1]}</strong><small>{row[0]}</small></span></span><span className="pair">{row[2]}</span><strong className="price">{row[3]}</strong><strong className={row[5] === "up" ? "positive" : "negative"}>{row[4]}</strong><span className="trade-link">Trade</span></div>)}
+          {markets.map((row) => <div className="market-row" key={row[0]}><span className="asset-cell"><b className={"coin coin-"+row[0].toLowerCase()}>{row[0].slice(0,1)}</b><span><strong>{row[1]}</strong><small>{row[0]}</small></span></span><span className="pair">{row[2]}</span><strong className="price">{row[3]}</strong><strong className={row[5] === "up" ? "positive" : "negative"}>{row[4]}</strong><a className="trade-link" href={session ? "#trade" : "/signup"}>Trade</a></div>)}
           {markets.length === 0 && <div className="empty-state">No matching markets found.</div>}
         </div>
-        <p className="data-note">All prices, balances and results in this project are simulated classroom data. No real orders or money are involved.</p>
+        <p className="data-note">Market quotes are illustrative, account balances are non-redeemable, and orders are not routed to an external exchange. No real-money deposits, withdrawals or asset transfers take place on this platform.</p>
       </section>
 
       {profile?.role === "admin" && <section className="section admin-section" id="admin">
-        <div className="section-heading"><div><div className="eyebrow">ADMIN WORKSPACE</div><h2>Administration</h2><p>Create accounts, issue invite codes and review the class roster.</p></div><span className="role-tag admin-tag">ADMIN</span></div>
+        <div className="section-heading"><div><div className="eyebrow">ADMIN WORKSPACE</div><h2>Administration</h2><p>Manage accounts, access codes and account activity.</p></div><span className="role-tag admin-tag">ADMIN</span></div>
         <div className="admin-overview">
           <div className="admin-metric"><span>Accounts in section</span><strong>{students.length || "—"}</strong><small>Refresh roster for latest count</small></div>
           <div className="admin-metric"><span>Market environment</span><strong className="positive">Ready to configure</strong><small>Section-specific market settings</small></div>
           <div className="admin-metric"><span>Live guidance</span><strong>{guideCommand}</strong><small>{guideNotice ? "Latest local preview" : "No guidance preview published"}</small></div>
         </div>
         <article className="guidance-card">
-          <div><div className="eyebrow">LIVE CLASS GUIDANCE</div><h3>Guide the trading screen</h3><p>Choose an instruction and audience. This frontend preview does not yet broadcast to other accounts.</p></div>
+          <div><div className="eyebrow">LIVE ACCOUNT GUIDANCE</div><h3>Guide the trading screen</h3><p>Choose an instruction and audience. Live delivery will be connected to account messaging.</p></div>
           <div className="guidance-controls">
             <label>Instruction<select value={guideCommand} onChange={e=>setGuideCommand(e.target.value)}>{["BUY","SELL","HOLD","WAIT","STOP TRADING","RESUME TRADING","MARKET UPDATE","PRICE ALERT","SESSION STARTED","SESSION ENDED"].map(v=><option key={v}>{v}</option>)}</select></label>
             <label>Audience<select value={guideAudience} onChange={e=>setGuideAudience(e.target.value)}><option value="all">Entire section</option><option value="selected">Selected accounts (selection UI pending)</option></select></label>
             <button className="button button-primary" onClick={()=>setGuideNotice(guideCommand+" guidance prepared for "+(guideAudience==="all"?"the section":"selected accounts"))}>Preview instruction</button>
           </div>
-          {guideNotice && <div className="guidance-preview"><span className="pulse"/><strong>{guideNotice}</strong><small>Preview only — real-time delivery will be connected to the backend.</small></div>}
+          {guideNotice && <div className="guidance-preview"><span className="pulse"/><strong>{guideNotice}</strong><small>Preview only — live delivery will be enabled with backend messaging.</small></div>}
         </article>
         <div className="admin-grid">
-          <article className="admin-card"><h3><UserPlus size={18}/> Create account</h3><p>Create a login and give the credentials directly to a student.</p>
+          <article className="admin-card"><h3><UserPlus size={18}/> Create account</h3><p>Create a new account and provide its login details securely.</p>
             <form className="stack-form" onSubmit={createStudent}>
               <label>Account name<input required value={studentForm.name} onChange={e=>setStudentForm({...studentForm,name:e.target.value})} placeholder="Full name"/></label>
               <label>Email address<input required type="email" value={studentForm.email} onChange={e=>setStudentForm({...studentForm,email:e.target.value})} placeholder="account@example.com"/></label>
               <label>Temporary password<input required minLength="8" value={studentForm.password} onChange={e=>setStudentForm({...studentForm,password:e.target.value})} placeholder="At least 8 characters"/></label>
-              <label>Starting virtual balance (USD)<input required type="number" min="0" step="0.01" value={studentForm.balance} onChange={e=>setStudentForm({...studentForm,balance:e.target.value})}/></label>
+              <label>Starting account balance (USD)<input required type="number" min="0" step="0.01" value={studentForm.balance} onChange={e=>setStudentForm({...studentForm,balance:e.target.value})}/></label>
               <button className="button button-primary" disabled={busy}>Create account</button>
             </form>
           </article>
-          <article className="admin-card"><h3><Users size={18}/> Access code</h3><p>Generate a code students can enter when registering themselves.</p>
+          <article className="admin-card"><h3><Users size={18}/> Access code</h3><p>Generate a code users can enter during registration.</p>
             <button className="button button-primary" onClick={makeInvite} disabled={busy}>Generate access code</button>
             {inviteCode && <div className="invite-result"><strong>{inviteCode}</strong><button className="icon-button" onClick={()=>navigator.clipboard?.writeText(inviteCode)} aria-label="Copy invite code"><Copy size={16}/></button></div>}
             <small className="muted">Each code allows up to 25 registrations and expires in 30 days.</small>
           </article>
         </div>
         <div className="roster-head"><h3>Account roster</h3><button className="button button-outline" onClick={loadStudents} disabled={busy}><RefreshCw size={14}/> Refresh list</button></div>
-        <div className="roster-list">{students.map(s=><div className="roster-row" key={s.id}><span><strong>{s.display_name || "Student"}</strong><small>{s.id.slice(0,8)}…</small></span><strong>{Number(s.virtual_balance || 0).toLocaleString()} USD</strong><span className="role-tag">{s.account_status}</span></div>)}{students.length===0 && <p className="muted">Select “Refresh list” to load your students.</p>}</div>
+        <div className="roster-list">{students.map(s=><div className="roster-row" key={s.id}><span><strong>{s.display_name || "Account"}</strong><small>{s.id.slice(0,8)}…</small></span><strong>{Number(s.virtual_balance || 0).toLocaleString()} USD</strong><span className="role-tag">{s.account_status}</span></div>)}{students.length===0 && <p className="muted">Select “Refresh list” to load your students.</p>}</div>
       </section>}
 
       <section className="feature-grid section" id="features"><div className="section-heading"><div><div className="eyebrow">PLATFORM TOOLS</div><h2>Everything in one workspace</h2></div></div>
@@ -252,7 +252,7 @@ function App() {
       <section className="account-note section" id="account">
         <div><Sparkles size={18}/> <strong>{session ? "You are signed in." : "Account access"}</strong></div>
         {!session ? <div className="auth-card">
-          <div className="auth-heading"><h3>{authMode === "signin" ? "Sign in" : "Create account"}</h3><p>{authMode === "signin" ? "Enter your account credentials to continue." : "Self-registration requires a valid classroom invite code."}</p></div>
+          <div className="auth-heading"><h3>{authMode === "signin" ? "Sign in" : "Create account"}</h3><p>{authMode === "signin" ? "Enter your account credentials to continue." : "Create an account with a valid access code."}</p></div>
           <div className="auth-switch"><button className={authMode==="signin"?"active":""} onClick={()=>{setAuthMode("signin");setNotice("");}}>Sign in</button><button className={authMode==="signup"?"active":""} onClick={()=>{setAuthMode("signup");setNotice("");}}>Register with invite code</button></div>
           <form className="stack-form" onSubmit={submitAuth}>
             {authMode==="signup" && <label>Full name<input required value={auth.name} onChange={e=>setAuth({...auth,name:e.target.value})} placeholder="Your name"/></label>}
@@ -266,7 +266,7 @@ function App() {
         {!isSupabaseConfigured && <p className="notice">Supabase credentials are not configured in this deployment yet. Authentication will become available after backend setup.</p>}
       </section>
     </main>
-    <footer><a className="brand" href="#"><span className="brand-mark">◆</span><span>{brand}<small>{tagline}</small></span></a><span>© {new Date().getFullYear()} {brand}. Digital asset platform.</span><span className="footer-links"><a href="#features">Learning tools</a><a href="#account">Account <CircleHelp size={13}/></a><a href="#markets"><Globe2 size={13}/> Markets</a></span></footer>
+    <footer><a className="brand" href="#"><span className="brand-mark">◆</span><span>{brand}<small>{tagline}</small></span></a><span>© {new Date().getFullYear()} {brand}. Digital asset platform.</span><span className="footer-links"><a href="#features">Platform</a><a href="#account">Account <CircleHelp size={13}/></a><a href="#markets"><Globe2 size={13}/> Markets</a></span></footer>
   </div>;
 }
 export default App;
