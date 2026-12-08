@@ -110,8 +110,8 @@ function App() {
     finally { setBusy(false); }
   }
 
-  const authPageMode = window.location.pathname === "/signup" ? "signup" : "signin";
-  if (window.location.pathname === "/signin" || window.location.pathname === "/signup") return <div className="auth-route-shell">
+  const authPageMode = new URLSearchParams(window.location.search).get("page") === "signup" ? "signup" : "signin";
+  if (new URLSearchParams(window.location.search).get("page") === "signin" || new URLSearchParams(window.location.search).get("page") === "signup") return <div className="auth-route-shell">
     <header className="auth-route-header"><a className="brand" href="/"><span className="brand-mark">◆</span><span>{brand}<small>{tagline}</small></span></a><a href="/">← Markets</a></header>
     <main className="auth-route-main"><div className="auth-route-aside"><div className="eyebrow">ACCOUNT ACCESS</div><h1>{authPageMode === "signin" ? "Welcome back." : "Create your account."}</h1><p>Access your markets, portfolio and trading workspace.</p></div>
       <div className="auth-card auth-route-card"><h3>{authPageMode === "signin" ? "Sign in" : "Create account"}</h3><div className="auth-switch"><a href="/?page=signin">Sign in</a><a href="/?page=signup">Create account</a></div>
@@ -132,7 +132,7 @@ function App() {
         {profile?.role === "admin" && <a href="#admin">Admin</a>}
       </nav>
       <div className="top-actions"><span className="demo-pill">MARKET ACCESS</span>
-        {session ? <><span className="signed-in">{profile?.display_name || session.user.email}</span><button className="button button-outline" onClick={signOut}>Sign out</button></> : <a className="button button-outline" href="/signin">Sign in</a>}
+        {session ? <><span className="signed-in">{profile?.display_name || session.user.email}</span><button className="button button-outline" onClick={signOut}>Sign out</button></> : <a className="button button-outline" href="/?page=signin">Sign in</a>}
       </div>
     </header>
 
@@ -141,7 +141,7 @@ function App() {
         <div className="hero-copy"><div className="eyebrow"><span className="pulse"/> DIGITAL ASSET MARKETS</div>
           <h1>Trade the market.<br/><em>Own your strategy.</em></h1>
           <p>Explore digital asset markets, manage your portfolio and use a streamlined trading workspace with market interface feedback.</p>
-          <div className="hero-actions"><a className="button button-primary button-large" href="#markets">Explore markets <span>→</span></a><a className="text-link" href="/signin">Account sign in <span>↗</span></a></div>
+          <div className="hero-actions"><a className="button button-primary button-large" href="#markets">Explore markets <span>→</span></a><a className="text-link" href="/?page=signin">Account sign in <span>↗</span></a></div>
           <div className="hero-proof"><span><ShieldCheck size={16}/> Secure account access</span><span><Activity size={16}/> Markets</span><span><Wallet size={16}/> Portfolio tools</span></div>
         </div>
         <div className="hero-panel">
@@ -201,7 +201,7 @@ function App() {
         <div className="section-heading"><div><div className="eyebrow">MARKET OVERVIEW</div><h2>Markets</h2><p>Market quotes are illustrative and managed within this platform.</p></div></div>
         <div className="market-toolbar"><div className="market-tabs"><button className="selected">All assets</button><button>Gainers</button><button>Losers</button></div><label className="search-box"><Search size={16}/><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search markets"/></label></div>
         <div className="market-table"><div className="market-row market-header"><span>Asset</span><span>Pair</span><span>Indicative price</span><span>24h change</span><span/></div>
-          {markets.map((row) => <div className="market-row" key={row[0]}><span className="asset-cell"><b className={"coin coin-"+row[0].toLowerCase()}>{row[0].slice(0,1)}</b><span><strong>{row[1]}</strong><small>{row[0]}</small></span></span><span className="pair">{row[2]}</span><strong className="price">{row[3]}</strong><strong className={row[5] === "up" ? "positive" : "negative"}>{row[4]}</strong><a className="trade-link" href={session ? "#trade" : "/signup"}>Trade</a></div>)}
+          {markets.map((row) => <div className="market-row" key={row[0]}><span className="asset-cell"><b className={"coin coin-"+row[0].toLowerCase()}>{row[0].slice(0,1)}</b><span><strong>{row[1]}</strong><small>{row[0]}</small></span></span><span className="pair">{row[2]}</span><strong className="price">{row[3]}</strong><strong className={row[5] === "up" ? "positive" : "negative"}>{row[4]}</strong><a className="trade-link" href={session ? "#trade" : "/?page=signup"}>Trade</a></div>)}
           {markets.length === 0 && <div className="empty-state">No matching markets found.</div>}
         </div>
         <p className="data-note">Market quotes are illustrative, account balances are non-redeemable, and orders are not routed to an external exchange. No real-money deposits, withdrawals or asset transfers take place on this platform.</p>
@@ -248,11 +248,11 @@ function App() {
         <article className="feature-card"><span className="feature-icon"><Wallet/></span><h3>Portfolio management</h3><p>Review asset allocation, account balances and transaction history.</p></article>
         <article className="feature-card"><span className="feature-icon"><ShieldCheck/></span><h3>Account controls</h3><p>Manage access, review account activity and configure permissions.</p></article>
       </section>
-      <section className="bottom-cta section" id="how"><div><div className="eyebrow">YOUR MARKETS. YOUR WORKSPACE.</div><h2>Make informed market decisions.</h2><p>Explore the interface, review available markets and manage your account.</p></div><a className="button button-primary" href="/signup">Create account ↗</a></section>
+      <section className="bottom-cta section" id="how"><div><div className="eyebrow">YOUR MARKETS. YOUR WORKSPACE.</div><h2>Make informed market decisions.</h2><p>Explore the interface, review available markets and manage your account.</p></div><a className="button button-primary" href="/?page=signup">Create account ↗</a></section>
 
       {session && <section className="account-note section" id="account"><div><Sparkles size={18}/> <strong>Account connected</strong></div><p className="muted">Manage your account from the dashboard.</p></section>}
 /main>
-    <footer><a className="brand" href="#"><span className="brand-mark">◆</span><span>{brand}<small>{tagline}</small></span></a><span>© {new Date().getFullYear()} {brand}. Digital asset platform.</span><span className="footer-links"><a href="#features">Platform</a><a href="/signin">Account <CircleHelp size={13}/></a><a href="#markets"><Globe2 size={13}/> Markets</a></span></footer>
+    <footer><a className="brand" href="#"><span className="brand-mark">◆</span><span>{brand}<small>{tagline}</small></span></a><span>© {new Date().getFullYear()} {brand}. Digital asset platform.</span><span className="footer-links"><a href="#features">Platform</a><a href="/?page=signin">Account <CircleHelp size={13}/></a><a href="#markets"><Globe2 size={13}/> Markets</a></span></footer>
   </div>;
 }
 export default App;
