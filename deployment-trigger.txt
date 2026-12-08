@@ -1,0 +1,1 @@
+Supabase build variables configured.
