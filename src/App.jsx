@@ -109,6 +109,19 @@ function App() {
     finally { setBusy(false); }
   }
 
+  const authPageMode = window.location.pathname === "/signup" ? "signup" : "signin";
+  if (window.location.pathname === "/signin" || window.location.pathname === "/signup") return <div className="auth-route-shell">
+    <header className="auth-route-header"><a className="brand" href="/"><span className="brand-mark">◆</span><span>{brand}<small>{tagline}</small></span></a><a href="/">← Markets</a></header>
+    <main className="auth-route-main"><div className="auth-route-aside"><div className="eyebrow">ACCOUNT ACCESS</div><h1>{authPageMode === "signin" ? "Welcome back." : "Create your account."}</h1><p>Access your markets, portfolio and trading workspace.</p></div>
+      <div className="auth-card auth-route-card"><h3>{authPageMode === "signin" ? "Sign in" : "Create account"}</h3><div className="auth-switch"><a href="/signin">Sign in</a><a href="/signup">Create account</a></div>
+        <form className="stack-form" onSubmit={submitAuth}>
+          {authPageMode === "signup" && <label>Full name<input required value={auth.name} onChange={e=>setAuth({...auth,name:e.target.value})}/></label>}
+          <label>Email address<input required type="email" value={auth.email} onChange={e=>setAuth({...auth,email:e.target.value})}/></label>
+          <label>Password<input required minLength="8" type={showPassword?"text":"password"} value={auth.password} onChange={e=>setAuth({...auth,password:e.target.value})}/></label>
+          {authPageMode === "signup" && <label>Access code<input required value={auth.invite} onChange={e=>setAuth({...auth,invite:e.target.value})}/></label>}
+          <button className="button button-primary" disabled={busy}>{busy ? "Please wait..." : authPageMode === "signin" ? "Sign in" : "Create account"}</button>
+        </form>{notice && <p className="notice">{notice}</p>}</div></main></div>;
+
   return <div className="app-shell">
     <header className="topbar">
       <a className="brand" href="#"><span className="brand-mark">◆</span><span>{brand}<small>{tagline}</small></span></a>
@@ -118,7 +131,7 @@ function App() {
         {profile?.role === "admin" && <a href="#admin">Admin</a>}
       </nav>
       <div className="top-actions"><span className="demo-pill">MARKET ACCESS</span>
-        {session ? <><span className="signed-in">{profile?.display_name || session.user.email}</span><button className="button button-outline" onClick={signOut}>Sign out</button></> : <a className="button button-outline" href="#account">Sign in</a>}
+        {session ? <><span className="signed-in">{profile?.display_name || session.user.email}</span><button className="button button-outline" onClick={signOut}>Sign out</button></> : <a className="button button-outline" href="/signin">Sign in</a>}
       </div>
     </header>
 
@@ -142,7 +155,7 @@ function App() {
 
       <section className="stat-strip"><div><span>Trading mode</span><strong>Market insights</strong></div><div><span>Market access</span><strong>Market hours</strong></div><div><span>Account type</span><strong>Personal account</strong></div><div><span>Devices</span><strong>Web + mobile</strong></div></section>
 
-      {session && <section className="section student-panel">
+      {session && <section className="section student-panel" id="trade">
         <div className="section-heading"><div><div className="eyebrow">ACCOUNT OVERVIEW</div><h2>Welcome, {profile?.display_name || session.user.email}</h2><p>Your account summary and available balance.</p></div><span className="role-tag">{profile?.role || "student"}</span></div>
         <div className="student-summary"><div><span>Available balance</span><strong>{Number(profile?.virtual_balance || 0).toLocaleString(undefined,{maximumFractionDigits:2})} USD</strong></div><div><span>Account status</span><strong>{profile?.account_status || "active"}</strong></div><div><span>Account email</span><strong>{session.user.email}</strong></div></div>
         <div className="portfolio-block">
