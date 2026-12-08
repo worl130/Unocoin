@@ -132,12 +132,15 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users
 for each row execute procedure public.handle_new_user();
 
--- Admins may update student status and virtual balance; students cannot change their own role/balance.
+-- Prevent students from editing privileged fields such as role, status or virtual balance.
+-- Profile self-service is limited to display name and avatar only. Trusted Edge Functions
+-- use the service role for teacher-managed balance/status changes.
+drop policy if exists profiles_update_own on public.profiles;
 drop policy if exists profiles_admin_update_students on public.profiles;
-create policy profiles_admin_update_students on public.profiles
-  for update to authenticated using (
-    public.is_classroom_admin() and role = 'student'
-  ) with check (role = 'student');
+revoke update on public.profiles from authenticated;
+grant update (display_name, avatar_url) on public.profiles to authenticated;
+create policy profiles_update_own on public.profiles
+  for update to authenticated using (auth.uid() = id) with check (auth.uid() = id);
 
 -- Bootstrap instructions:
 -- 1. Insert your teacher login email before registering that account:
