@@ -59,13 +59,14 @@ function App() {
     e.preventDefault(); setBusy(true); setNotice("");
     try {
       if (!isSupabaseConfigured) throw new Error("Authentication is not configured yet. Add the Supabase project URL and publishable key.");
-      if (authMode === "signup") {
+      if (window.location.pathname === "/signup" || authMode === "signup") {
         const { data, error } = await supabase.auth.signUp({
           email: auth.email.trim(), password: auth.password,
           options: { data: { display_name: auth.name.trim(), invite_code: auth.invite.trim() } }
         });
         if (error) throw error;
-        setNotice(data.session ? "Account created. Welcome to the classroom!" : "Registration received. Check your email to confirm your account before signing in.");
+        setNotice(data.session ? "Account created successfully." : "Registration received. Check your email to confirm your account.");
+        window.history.replaceState({}, "", "/signin");
         setAuthMode("signin");
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email: auth.email.trim(), password: auth.password });
@@ -156,7 +157,7 @@ function App() {
       <section className="stat-strip"><div><span>Trading mode</span><strong>Markets</strong></div><div><span>Market access</span><strong>Market hours</strong></div><div><span>Account type</span><strong>Personal account</strong></div><div><span>Devices</span><strong>Web + mobile</strong></div></section>
 
       {session && <section className="section student-panel" id="trade">
-        <div className="section-heading"><div><div className="eyebrow">ACCOUNT OVERVIEW</div><h2>Welcome, {profile?.display_name || session.user.email}</h2><p>Your account summary and portfolio balance.</p></div><span className="role-tag">{profile?.role || "student"}</span></div>
+        <div className="section-heading"><div><div className="eyebrow">ACCOUNT OVERVIEW</div><h2>Welcome, {profile?.display_name || session.user.email}</h2><p>Your account summary and portfolio balance.</p></div><span className="role-tag">{profile?.role === "admin" ? "Administrator" : "Account"}</span></div>
         <div className="student-summary"><div><span>Available balance</span><strong>{Number(profile?.virtual_balance || 0).toLocaleString(undefined,{maximumFractionDigits:2})} USD</strong></div><div><span>Account status</span><strong>{profile?.account_status || "active"}</strong></div><div><span>Account email</span><strong>{session.user.email}</strong></div></div>
         <div className="portfolio-block">
           <div className="portfolio-heading"><div><div className="eyebrow">MY PORTFOLIO</div><h3>Asset holdings</h3><p>Portfolio overview.</p></div><span className="portfolio-total">Portfolio value <strong>$10,000.00</strong></span></div>
@@ -243,7 +244,7 @@ function App() {
       </section>}
 
       <section className="feature-grid section" id="features"><div className="section-heading"><div><div className="eyebrow">PLATFORM TOOLS</div><h2>Everything in one workspace</h2></div></div>
-        <article className="feature-card"><span className="feature-icon"><Activity/></span><h3>Market understanding</h3><p>Explore assets, price movements and market terminology in a controlled environment.</p></article>
+        <article className="feature-card"><span className="feature-icon"><Activity/></span><h3>Market understanding</h3><p>Explore asset pairs, price movements and market information.</p></article>
         <article className="feature-card"><span className="feature-icon"><Wallet/></span><h3>Portfolio management</h3><p>Review asset allocation, account balances and transaction history.</p></article>
         <article className="feature-card"><span className="feature-icon"><ShieldCheck/></span><h3>Account controls</h3><p>Manage access, review account activity and configure permissions.</p></article>
       </section>
@@ -266,7 +267,7 @@ function App() {
         {!isSupabaseConfigured && <p className="notice">Supabase credentials are not configured in this deployment yet. Authentication will become available after backend setup.</p>}
       </section>
     </main>
-    <footer><a className="brand" href="#"><span className="brand-mark">◆</span><span>{brand}<small>{tagline}</small></span></a><span>© {new Date().getFullYear()} {brand}. Digital asset platform.</span><span className="footer-links"><a href="#features">Platform</a><a href="#account">Account <CircleHelp size={13}/></a><a href="#markets"><Globe2 size={13}/> Markets</a></span></footer>
+    <footer><a className="brand" href="#"><span className="brand-mark">◆</span><span>{brand}<small>{tagline}</small></span></a><span>© {new Date().getFullYear()} {brand}. Digital asset platform.</span><span className="footer-links"><a href="#features">Platform</a><a href="/signin">Account <CircleHelp size={13}/></a><a href="#markets"><Globe2 size={13}/> Markets</a></span></footer>
   </div>;
 }
 export default App;
