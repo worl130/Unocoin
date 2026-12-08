@@ -33,6 +33,7 @@ function App() {
   const [tradeAmount, setTradeAmount] = useState("100");
   const [tradeDuration, setTradeDuration] = useState("60");
   const [tradeNotice, setTradeNotice] = useState("");
+  const [showConfirm, setShowConfirm] = useState(false);
   const [guideCommand, setGuideCommand] = useState("WAIT");
   const [guideAudience, setGuideAudience] = useState("all");
   const [guideNotice, setGuideNotice] = useState("");
@@ -160,7 +161,15 @@ function App() {
               {tradeMode==="spot" ? <label>Order type<select><option>Market order</option><option>Limit order</option></select></label> : <label>Duration<select value={tradeDuration} onChange={e=>setTradeDuration(e.target.value)}><option value="30">30 seconds</option><option value="60">60 seconds</option><option value="120">120 seconds</option><option value="180">3 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select></label>}
               <label>Trade amount (USDT)<input type="number" min="1" step="0.01" value={tradeAmount} onChange={e=>setTradeAmount(e.target.value)}/></label>
               <div className="trade-estimate"><span>Estimated order value</span><strong>$ {Math.max(0,Number(tradeAmount)||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</strong><small>Backend validation and execution will be connected before live order placement.</small></div>
-              <button className={"button trade-submit "+(tradeSide==="buy"?"trade-buy":"trade-sell")} onClick={()=>setTradeNotice("Preview only: order execution is not connected yet. No order or balance change was made.")}>Review {tradeSide} order</button>
+              <button className={"button trade-submit "+(tradeSide==="buy"?"trade-buy":"trade-sell")} onClick={()=>{setShowConfirm(true);setTradeNotice("");}}>Review {tradeSide} order</button>
+              {showConfirm && <div className="order-confirm-panel">
+                <div className="confirm-heading"><span className="eyebrow">ORDER REVIEW</span><strong>Confirm your {tradeSide.toUpperCase()} order</strong></div>
+                <div className="confirm-row"><span>Market</span><b>{tradeAsset}/{tradeAsset==="BTS"?"INR":"USDT"}</b></div>
+                <div className="confirm-row"><span>Trading mode</span><b>{tradeMode==="spot"?"Spot":"Fixed duration"}</b></div>
+                {tradeMode==="duration" && <div className="confirm-row"><span>Duration</span><b>{Number(tradeDuration)>=60?(Number(tradeDuration)%60===0?Number(tradeDuration)/60+" min":tradeDuration+" sec"):tradeDuration+" sec"}</b></div>}
+                <div className="confirm-row"><span>Trade amount</span><b>$ ${Math.max(0,Number(tradeAmount)||0).toFixed(2)}</b></div>
+                <div className="confirm-actions"><button className="button button-outline" onClick={()=>setShowConfirm(false)}>Edit order</button><button className={"button "+(tradeSide==="buy"?"trade-buy":"trade-sell")} onClick={()=>{setShowConfirm(false);setTradeNotice("Preview only: final order submission and balance updates will be enabled after secure backend execution is connected.");}}>Confirm order</button></div>
+              </div>}
               {tradeNotice && <p className="notice trade-notice" role="status">{tradeNotice}</p>}
             </div>
             <div className="trade-market-panel">
