@@ -33,6 +33,9 @@ function App() {
   const [tradeAmount, setTradeAmount] = useState("100");
   const [tradeDuration, setTradeDuration] = useState("60");
   const [tradeNotice, setTradeNotice] = useState("");
+  const [guideCommand, setGuideCommand] = useState("WAIT");
+  const [guideAudience, setGuideAudience] = useState("all");
+  const [guideNotice, setGuideNotice] = useState("");
 
   useEffect(() => {
     if (!supabase) return;
@@ -183,6 +186,20 @@ function App() {
 
       {profile?.role === "admin" && <section className="section admin-section" id="admin">
         <div className="section-heading"><div><div className="eyebrow">TEACHER CONTROL CENTRE</div><h2>Classroom administration</h2><p>Create student accounts, issue invite codes and review the class roster.</p></div><span className="role-tag admin-tag">ADMIN</span></div>
+        <div className="admin-overview">
+          <div className="admin-metric"><span>Accounts in section</span><strong>{students.length || "—"}</strong><small>Refresh roster for latest count</small></div>
+          <div className="admin-metric"><span>Market environment</span><strong className="positive">Ready to configure</strong><small>Section-specific market settings</small></div>
+          <div className="admin-metric"><span>Live guidance</span><strong>{guideCommand}</strong><small>{guideNotice ? "Latest local preview" : "No guidance preview published"}</small></div>
+        </div>
+        <article className="guidance-card">
+          <div><div className="eyebrow">LIVE CLASS GUIDANCE</div><h3>Guide the trading screen</h3><p>Choose an instruction and audience. This frontend preview does not yet broadcast to other accounts.</p></div>
+          <div className="guidance-controls">
+            <label>Instruction<select value={guideCommand} onChange={e=>setGuideCommand(e.target.value)}>{["BUY","SELL","HOLD","WAIT","STOP TRADING","RESUME TRADING","MARKET UPDATE","PRICE ALERT","SESSION STARTED","SESSION ENDED"].map(v=><option key={v}>{v}</option>)}</select></label>
+            <label>Audience<select value={guideAudience} onChange={e=>setGuideAudience(e.target.value)}><option value="all">Entire section</option><option value="selected">Selected accounts (selection UI pending)</option></select></label>
+            <button className="button button-primary" onClick={()=>setGuideNotice(guideCommand+" guidance prepared for "+(guideAudience==="all"?"the section":"selected accounts"))}>Preview instruction</button>
+          </div>
+          {guideNotice && <div className="guidance-preview"><span className="pulse"/><strong>{guideNotice}</strong><small>Preview only — real-time delivery will be connected to the backend.</small></div>}
+        </article>
         <div className="admin-grid">
           <article className="admin-card"><h3><UserPlus size={18}/> Create student account</h3><p>Create a login and give the credentials directly to a student.</p>
             <form className="stack-form" onSubmit={createStudent}>
