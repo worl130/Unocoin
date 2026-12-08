@@ -12,7 +12,7 @@ const sampleMarkets = [
   ["BTS", "BitShares", "BTS/INR", "3.842", "+0.34%", "up"]
 ];
 const brand = import.meta.env.VITE_BRAND_NAME || "Your Exchange";
-const tagline = "Digital asset learning platform";
+const tagline = "Markets · Portfolio · Trading";
 
 function App() {
   const [session, setSession] = useState(null);
@@ -117,30 +117,30 @@ function App() {
         <a className="active" href="#markets">Markets</a><a href="#features">Learning tools</a><a href="#how">How it works</a>
         {profile?.role === "admin" && <a href="#admin">Admin</a>}
       </nav>
-      <div className="top-actions"><span className="demo-pill">LEARNING ACCOUNT</span>
+      <div className="top-actions"><span className="demo-pill">MARKET ACCESS</span>
         {session ? <><span className="signed-in">{profile?.display_name || session.user.email}</span><button className="button button-outline" onClick={signOut}>Sign out</button></> : <a className="button button-outline" href="#account">Sign in</a>}
       </div>
     </header>
 
     <main>
       <section className="hero">
-        <div className="hero-copy"><div className="eyebrow"><span className="pulse"/> LEARN MARKETS BY PRACTISING</div>
-          <h1>Learn to trade.<br/><em>Practice with confidence.</em></h1>
-          <p>A classroom trading environment for learning market basics, order placement, portfolio management and risk awareness using virtual funds.</p>
-          <div className="hero-actions"><a className="button button-primary button-large" href="#markets">Explore markets <span>→</span></a><a className="text-link" href="#account">Account sign in <span>↗</span></a></div>
-          <div className="hero-proof"><span><ShieldCheck size={16}/> Teacher-managed</span><span><Activity size={16}/> Practice markets</span><span><Wallet size={16}/> Virtual funds only</span></div>
+        <div className="hero-copy"><div className="eyebrow"><span className="pulse"/> DIGITAL ASSET MARKETS</div>
+          <h1>Trade the market.<br/><em>Own your strategy.</em></h1>
+          <p>Explore digital asset markets, manage your portfolio and use a streamlined trading workspace with market interface feedback.</p>
+          <div className="hero-actions"><a className="button button-primary button-large" href="#markets">Explore markets <span>→</span></a><a className="text-link" href="/signin">Account sign in <span>↗</span></a></div>
+          <div className="hero-proof"><span><ShieldCheck size={16}/> Secure account access</span><span><Activity size={16}/> Market insights</span><span><Wallet size={16}/> Portfolio tools</span></div>
         </div>
         <div className="hero-panel">
           <div className="panel-top"><span>Account overview</span><span className="live-tag"><i/> MARKET PREVIEW</span></div>
           <div className="balance-label">Available balance</div>
           <div className="balance-value">{profile ? Number(profile.virtual_balance || 0).toLocaleString(undefined,{maximumFractionDigits:2}) : "10,000.00"} <small>USD</small></div>
-          <div className="balance-change">Virtual funds <span>for learning only</span></div>
+          <div className="balance-change">Account balance <span>overview</span></div>
           <div className="mini-chart"><svg viewBox="0 0 440 110" preserveAspectRatio="none" role="img" aria-label="Illustrative portfolio chart"><defs><linearGradient id="fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#38d6b0" stopOpacity=".28"/><stop offset="1" stopColor="#38d6b0" stopOpacity="0"/></linearGradient></defs><path d="M0 83 C25 75 30 86 55 66 S95 72 120 52 S155 67 180 42 S215 54 240 33 S275 46 300 24 S340 44 365 19 S405 26 440 8 L440 110 L0 110Z" fill="url(#fill)"/><path d="M0 83 C25 75 30 86 55 66 S95 72 120 52 S155 67 180 42 S215 54 240 33 S275 46 300 24 S340 44 365 19 S405 26 440 8" fill="none" stroke="#38d6b0" strokeWidth="2.5"/></svg></div>
           <div className="panel-foot"><span>Illustrative chart</span><span>Practice environment</span></div>
         </div>
       </section>
 
-      <section className="stat-strip"><div><span>Trading mode</span><strong>Practice markets</strong></div><div><span>Market access</span><strong>Teacher managed</strong></div><div><span>Account type</span><strong>Virtual funds</strong></div><div><span>Devices</span><strong>Web + mobile</strong></div></section>
+      <section className="stat-strip"><div><span>Trading mode</span><strong>Market insights</strong></div><div><span>Market access</span><strong>Market hours</strong></div><div><span>Account type</span><strong>Personal account</strong></div><div><span>Devices</span><strong>Web + mobile</strong></div></section>
 
       {session && <section className="section student-panel">
         <div className="section-heading"><div><div className="eyebrow">ACCOUNT OVERVIEW</div><h2>Welcome, {profile?.display_name || session.user.email}</h2><p>Your account summary and available balance.</p></div><span className="role-tag">{profile?.role || "student"}</span></div>
@@ -184,10 +184,10 @@ function App() {
       </section>}
 
       <section className="section markets-section" id="markets">
-        <div className="section-heading"><div><div className="eyebrow">MARKET OVERVIEW</div><h2>Practice markets</h2><p>Sample prices for classroom exercises. The teacher will control these values in a later build.</p></div></div>
+        <div className="section-heading"><div><div className="eyebrow">MARKET OVERVIEW</div><h2>Market insights</h2><p>Sample prices for classroom exercises. The teacher will control these values in a later build.</p></div></div>
         <div className="market-toolbar"><div className="market-tabs"><button className="selected">All assets</button><button>Gainers</button><button>Losers</button></div><label className="search-box"><Search size={16}/><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search markets"/></label></div>
         <div className="market-table"><div className="market-row market-header"><span>Asset</span><span>Pair</span><span>Indicative price</span><span>24h change</span><span/></div>
-          {markets.map((row) => <div className="market-row" key={row[0]}><span className="asset-cell"><b className={"coin coin-"+row[0].toLowerCase()}>{row[0].slice(0,1)}</b><span><strong>{row[1]}</strong><small>{row[0]}</small></span></span><span className="pair">{row[2]}</span><strong className="price">{row[3]}</strong><strong className={row[5] === "up" ? "positive" : "negative"}>{row[4]}</strong><span className="trade-link">Practice</span></div>)}
+          {markets.map((row) => <div className="market-row" key={row[0]}><span className="asset-cell"><b className={"coin coin-"+row[0].toLowerCase()}>{row[0].slice(0,1)}</b><span><strong>{row[1]}</strong><small>{row[0]}</small></span></span><span className="pair">{row[2]}</span><strong className="price">{row[3]}</strong><strong className={row[5] === "up" ? "positive" : "negative"}>{row[4]}</strong><span className="trade-link">Trade</span></div>)}
           {markets.length === 0 && <div className="empty-state">No matching markets found.</div>}
         </div>
         <p className="data-note">All prices, balances and results in this project are simulated classroom data. No real orders or money are involved.</p>
@@ -229,23 +229,23 @@ function App() {
         <div className="roster-list">{students.map(s=><div className="roster-row" key={s.id}><span><strong>{s.display_name || "Student"}</strong><small>{s.id.slice(0,8)}…</small></span><strong>{Number(s.virtual_balance || 0).toLocaleString()} USD</strong><span className="role-tag">{s.account_status}</span></div>)}{students.length===0 && <p className="muted">Select “Refresh list” to load your students.</p>}</div>
       </section>}
 
-      <section className="feature-grid section" id="features"><div className="section-heading"><div><div className="eyebrow">LEARNING TOOLS</div><h2>Build practical trading skills</h2></div></div>
+      <section className="feature-grid section" id="features"><div className="section-heading"><div><div className="eyebrow">PLATFORM TOOLS</div><h2>Everything in one workspace</h2></div></div>
         <article className="feature-card"><span className="feature-icon"><Activity/></span><h3>Market understanding</h3><p>Explore assets, price movements and market terminology in a controlled environment.</p></article>
-        <article className="feature-card"><span className="feature-icon"><Wallet/></span><h3>Portfolio practice</h3><p>Learn how virtual balances and trade history can help students understand risk.</p></article>
-        <article className="feature-card"><span className="feature-icon"><ShieldCheck/></span><h3>Teacher oversight</h3><p>Manage classroom access and review student learning activity.</p></article>
+        <article className="feature-card"><span className="feature-icon"><Wallet/></span><h3>Portfolio management</h3><p>Review asset allocation, account balances and transaction history.</p></article>
+        <article className="feature-card"><span className="feature-icon"><ShieldCheck/></span><h3>Account controls</h3><p>Manage access, review account activity and configure permissions.</p></article>
       </section>
-      <section className="bottom-cta section" id="how"><div><div className="eyebrow">CLASSROOM MODE</div><h2>Learn by doing, without real money.</h2><p>This is an educational simulator. Market values and account balances are virtual.</p></div><a className="button button-primary" href="#account">Student access ↗</a></section>
+      <section className="bottom-cta section" id="how"><div><div className="eyebrow">YOUR MARKETS. YOUR WORKSPACE.</div><h2>Make informed market decisions.</h2><p>Explore the interface, review available markets and manage your account.</p></div><a className="button button-primary" href="/signup">Create account ↗</a></section>
 
       <section className="account-note section" id="account">
-        <div><Sparkles size={18}/> <strong>{session ? "You are signed in." : "Classroom account access"}</strong></div>
+        <div><Sparkles size={18}/> <strong>{session ? "You are signed in." : "Account access"}</strong></div>
         {!session ? <div className="auth-card">
-          <div className="auth-heading"><h3>{authMode === "signin" ? "Sign in to your classroom" : "Create a user account"}</h3><p>{authMode === "signin" ? "Use the account details provided by your teacher, or register with an invite code." : "Self-registration requires a valid classroom invite code."}</p></div>
+          <div className="auth-heading"><h3>{authMode === "signin" ? "Sign in" : "Create account"}</h3><p>{authMode === "signin" ? "Enter your account credentials to continue." : "Self-registration requires a valid classroom invite code."}</p></div>
           <div className="auth-switch"><button className={authMode==="signin"?"active":""} onClick={()=>{setAuthMode("signin");setNotice("");}}>Sign in</button><button className={authMode==="signup"?"active":""} onClick={()=>{setAuthMode("signup");setNotice("");}}>Register with invite code</button></div>
           <form className="stack-form" onSubmit={submitAuth}>
             {authMode==="signup" && <label>Full name<input required value={auth.name} onChange={e=>setAuth({...auth,name:e.target.value})} placeholder="Your name"/></label>}
             <label>Email address<input required type="email" value={auth.email} onChange={e=>setAuth({...auth,email:e.target.value})} placeholder="you@example.com"/></label>
             <label>Password<div className="password-wrap"><input required minLength="8" type={showPassword?"text":"password"} value={auth.password} onChange={e=>setAuth({...auth,password:e.target.value})} placeholder="At least 8 characters"/><button type="button" onClick={()=>setShowPassword(!showPassword)}>{showPassword?<EyeOff size={16}/>:<Eye size={16}/>}</button></div></label>
-            {authMode==="signup" && <label>Access code<input required value={auth.invite} onChange={e=>setAuth({...auth,invite:e.target.value})} placeholder="Enter the code from your teacher"/></label>}
+            {authMode==="signup" && <label>Access code<input required value={auth.invite} onChange={e=>setAuth({...auth,invite:e.target.value})} placeholder="Enter your access code"/></label>}
             <button className="button button-primary" disabled={busy}>{busy?"Please wait…":authMode==="signin"?"Sign in":"Create account"}</button>
           </form>
         </div> : <p className="muted">Your account is connected. Use the sign out button in the top bar when finished.</p>}
@@ -253,7 +253,7 @@ function App() {
         {!isSupabaseConfigured && <p className="notice">Supabase credentials are not configured in this deployment yet. Authentication will become available after backend setup.</p>}
       </section>
     </main>
-    <footer><a className="brand" href="#"><span className="brand-mark">◆</span><span>{brand}<small>{tagline}</small></span></a><span>© {new Date().getFullYear()} {brand}. Educational platform.</span><span className="footer-links"><a href="#features">Learning tools</a><a href="#account">Account <CircleHelp size={13}/></a><a href="#markets"><Globe2 size={13}/> Markets</a></span></footer>
+    <footer><a className="brand" href="#"><span className="brand-mark">◆</span><span>{brand}<small>{tagline}</small></span></a><span>© {new Date().getFullYear()} {brand}. Digital asset platform.</span><span className="footer-links"><a href="#features">Learning tools</a><a href="#account">Account <CircleHelp size={13}/></a><a href="#markets"><Globe2 size={13}/> Markets</a></span></footer>
   </div>;
 }
 export default App;
