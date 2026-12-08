@@ -102,3 +102,13 @@
 .guidance-preview{grid-column:1/-1;display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:11px 13px;background:#0b1724;border:1px solid #3bd6b23b;border-radius:8px;color:#72e1c4;font-size:11px}
 .guidance-preview small{width:100%;padding-left:17px;color:#8292a7;font-size:9px}
 @media(max-width:760px){.admin-overview{grid-template-columns:1fr}.guidance-card{grid-template-columns:1fr;padding:16px}.guidance-controls{grid-template-columns:1fr}}
+
+.order-confirm-panel{display:grid;gap:11px;padding:15px;background:linear-gradient(145deg,#122538,#0b1725);border:1px solid #3bd6b24a;border-radius:10px;animation:confirmIn .22s ease-out}
+.confirm-heading{display:grid;gap:6px;margin-bottom:3px}
+.confirm-heading>strong{font:700 14px Manrope;color:#edf5ff}
+.confirm-row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:10px}
+.confirm-row span{color:#8494aa}.confirm-row b{color:#e8f0fb}
+.confirm-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:5px}
+.confirm-actions button{cursor:pointer;border:1px solid var(--line)}
+@keyframes confirmIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:420px){.confirm-actions{grid-template-columns:1fr}}
