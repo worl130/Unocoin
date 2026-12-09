@@ -73,7 +73,7 @@ function App() {
     return quote ? [row[0], row[1], row[2], Number(quote.last_price).toLocaleString(undefined,{maximumFractionDigits:8}), row[4], row[5]] : row;
   }).filter((row) => row.join(" ").toLowerCase().includes(query.toLowerCase())), [query, marketQuotes]);
   useEffect(() => { if (session?.user) { loadOrders(); loadBalances(); } else { setOrders([]); setAssetBalances([]); } }, [session]);
-  useEffect(() => { if (profile?.role === "admin") loadSectionOrders(); else setSectionOrders([]); }, [profile]);
+  useEffect(() => { if (profile?.role === "admin") { loadSectionOrders(); loadStudents(); } else { setSectionOrders([]); setStudents([]); } }, [profile]);
   useEffect(() => {
     if (!profile?.section_admin_id) { setGuidanceMessages([]); return; }
     loadGuidance();
