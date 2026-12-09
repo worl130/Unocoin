@@ -47,7 +47,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_code text;
   v_role text := 'student';
@@ -75,7 +75,7 @@ begin
   on conflict (id) do nothing;
   return new;
 end;
-$;
+$$;
 
 
 update public.profiles
@@ -111,7 +111,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 drop trigger if exists seed_admin_market_quotes on public.profiles;
 create trigger seed_admin_market_quotes after insert on public.profiles
 for each row execute procedure public.seed_section_market_quotes();
