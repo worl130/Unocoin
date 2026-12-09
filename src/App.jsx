@@ -341,7 +341,7 @@ function App() {
         <div className="hero-panel">
           <div className="panel-top"><span>Account overview</span><span className="live-tag"><i/> MARKET DATA</span></div>
           <div className="balance-label">Available balance</div>
-          <div className="balance-value">{profile ? Number(profile.virtual_balance || 0).toLocaleString(undefined,{maximumFractionDigits:2}) : "10,000.00"} <small>USD</small></div>
+          <div className="balance-value">{profile ? Number(profile.virtual_balance || 0).toLocaleString(undefined,{maximumFractionDigits:2}) : "10,000.00"} <small>USDT</small></div>
           <div className="balance-change">Account balance <span>overview</span></div>
           <div className="mini-chart"><svg viewBox="0 0 440 110" preserveAspectRatio="none" role="img" aria-label="Illustrative portfolio chart"><defs><linearGradient id="fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#38d6b0" stopOpacity=".28"/><stop offset="1" stopColor="#38d6b0" stopOpacity="0"/></linearGradient></defs><path d="M0 83 C25 75 30 86 55 66 S95 72 120 52 S155 67 180 42 S215 54 240 33 S275 46 300 24 S340 44 365 19 S405 26 440 8 L440 110 L0 110Z" fill="url(#fill)"/><path d="M0 83 C25 75 30 86 55 66 S95 72 120 52 S155 67 180 42 S215 54 240 33 S275 46 300 24 S340 44 365 19 S405 26 440 8" fill="none" stroke="#38d6b0" strokeWidth="2.5"/></svg></div>
           <div className="panel-foot"><span>Illustrative chart</span><span>Account environment</span></div>
@@ -352,7 +352,7 @@ function App() {
 
       {session && <section className="section student-panel" id="trade">
         <div className="section-heading"><div><div className="eyebrow">ACCOUNT OVERVIEW</div><h2>Welcome, {profile?.display_name || session.user.email}</h2><p>Your account summary and portfolio balance.</p></div><span className="role-tag">{profile?.role === "admin" ? "Administrator" : "Account"}</span></div>
-        <div className="student-summary"><div><span>Available balance</span><strong>{Number(profile?.virtual_balance || 0).toLocaleString(undefined,{maximumFractionDigits:2})} USD</strong></div><div><span>Account status</span><strong>{profile?.account_status || "active"}</strong></div><div><span>Account email</span><strong>{session.user.email}</strong></div></div>
+        <div className="student-summary"><div><span>Available balance</span><strong>{Number(profile?.virtual_balance || 0).toLocaleString(undefined,{maximumFractionDigits:2})} USDT</strong></div><div><span>Account status</span><strong>{profile?.account_status || "active"}</strong></div><div><span>Account email</span><strong>{session.user.email}</strong></div></div>
         {guidanceMessages.length>0 && <div className="account-guidance-feed">{guidanceMessages.slice(0,3).map(message=><div className="account-guidance-item" key={message.id}><strong>{message.command}</strong>{message.message && <span>{message.message}</span>}<small>{new Date(message.created_at).toLocaleString()}</small></div>)}</div>}
         <div className="portfolio-block">
           <div className="portfolio-heading"><div><div className="eyebrow">MY PORTFOLIO</div><h3>Asset holdings</h3><p>Portfolio overview.</p></div><span className="portfolio-total">Portfolio value <strong>{(Number(profile?.virtual_balance||0)+assetBalances.reduce((sum,a)=>sum+Number(a.quantity)*Number(marketQuotes.find(q=>q.pair===`${a.asset}/USDT`)?.last_price||0),0)).toLocaleString(undefined,{style:"currency",currency:"USD",maximumFractionDigits:2})}</strong></span></div>
@@ -448,7 +448,7 @@ function App() {
               <label>Account name<input required value={studentForm.name} onChange={e=>setStudentForm({...studentForm,name:e.target.value})} placeholder="Full name"/></label>
               <label>Email address<input required type="email" value={studentForm.email} onChange={e=>setStudentForm({...studentForm,email:e.target.value})} placeholder="account@example.com"/></label>
               <label>Temporary password<input required minLength="8" value={studentForm.password} onChange={e=>setStudentForm({...studentForm,password:e.target.value})} placeholder="At least 8 characters"/></label>
-              <label>Starting account balance (USD)<input required type="number" min="0" step="0.01" value={studentForm.balance} onChange={e=>setStudentForm({...studentForm,balance:e.target.value})}/></label>
+              <label>Starting account balance (USDT)<input required type="number" min="0" step="0.01" value={studentForm.balance} onChange={e=>setStudentForm({...studentForm,balance:e.target.value})}/></label>
               <button className="button button-primary" disabled={busy}>Create account</button>
             </form>
           </article>
@@ -459,7 +459,7 @@ function App() {
           </article>
         </div>
         <div className="roster-head"><h3>Account roster</h3><button className="button button-outline" onClick={loadStudents} disabled={busy}><RefreshCw size={14}/> Refresh list</button></div>
-        <div className="roster-list">{students.map(s=><div className="roster-row" key={s.id}><span><strong>{s.display_name || "Account"}</strong><small>{s.id.slice(0,8)}…</small></span><strong>{Number(s.virtual_balance || 0).toLocaleString()} USD</strong><span className="role-tag">{s.account_status}</span></div>)}{students.length===0 && <p className="muted">Select “Refresh list” to load accounts.</p>}</div>
+        <div className="roster-list">{students.map(s=><div className="roster-row" key={s.id}><span><strong>{s.display_name || "Account"}</strong><small>{s.id.slice(0,8)}…</small></span><strong>{Number(s.virtual_balance || 0).toLocaleString()} USDT</strong><span className="role-tag">{s.account_status}</span></div>)}{students.length===0 && <p className="muted">Select “Refresh list” to load accounts.</p>}</div>
 
         <div className="roster-head"><h3>Section orders</h3><button className="button button-outline" onClick={loadSectionOrders} disabled={busy}><RefreshCw size={14}/> Refresh orders</button></div>
         <div className="settlement-tools"><label>Result amount (USDT)<input type="number" min="0" step="0.01" value={settlementAmount} onChange={e=>setSettlementAmount(e.target.value)}/></label><small>Win adds this amount as profit. Loss deducts this amount from the stake. Draw returns the stake.</small></div>
