@@ -157,3 +157,6 @@
 .settlement-actions button:nth-child(2){color:#ff8794}
 .settlement-actions button:disabled{opacity:.5;cursor:wait}
 @media(max-width:680px){.settlement-tools{align-items:stretch;flex-direction:column}.settlement-tools label{min-width:0}.section-order-row{grid-template-columns:1fr}.settlement-actions{justify-content:flex-start}}
+
+.cancel-order{justify-self:end;border:1px solid #ff7f8b55;background:#ff7f8b12;color:#ff9aa4;border-radius:6px;padding:6px 10px;font-size:10px;cursor:pointer}
+.cancel-order:disabled{opacity:.5;cursor:wait}
