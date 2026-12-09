@@ -78,27 +78,61 @@ end;
 $;
 
 
+update public.profiles
+set section_admin_id = (select id from public.profiles where is_main_admin limit 1)
+where role = 'student' and section_admin_id is null;
+
 create table if not exists public.market_quotes (
-  pair text primary key,
+  section_admin_id uuid not null references public.profiles(id) on delete cascade,
+  pair text not null,
   base_asset text not null,
   quote_asset text not null,
   last_price numeric(28,10) not null check (last_price > 0),
   is_enabled boolean not null default true,
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  primary key (section_admin_id, pair)
 );
 
-insert into public.market_quotes(pair, base_asset, quote_asset, last_price)
-values
-  ('BTC/USDT','BTC','USDT',67420.50),
-  ('ETH/USDT','ETH','USDT',3521.80),
-  ('BNB/USDT','BNB','USDT',602.14),
-  ('SOL/USDT','SOL','USDT',182.36)
-on conflict (pair) do nothing;
+create or replace function public.seed_section_market_quotes()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  if new.role = 'admin' then
+    insert into public.market_quotes(section_admin_id,pair,base_asset,quote_asset,last_price)
+    values
+      (new.id,'BTC/USDT','BTC','USDT',67420.50),
+      (new.id,'ETH/USDT','ETH','USDT',3521.80),
+      (new.id,'BNB/USDT','BNB','USDT',602.14),
+      (new.id,'SOL/USDT','SOL','USDT',182.36)
+    on conflict (section_admin_id,pair) do nothing;
+  end if;
+  return new;
+end;
+$;
+drop trigger if exists seed_admin_market_quotes on public.profiles;
+create trigger seed_admin_market_quotes after insert on public.profiles
+for each row execute procedure public.seed_section_market_quotes();
+
+insert into public.market_quotes(section_admin_id,pair,base_asset,quote_asset,last_price)
+select p.id, q.pair, q.base_asset, q.quote_asset, q.last_price
+from public.profiles p
+cross join (values
+  ('BTC/USDT','BTC','USDT',67420.50::numeric),
+  ('ETH/USDT','ETH','USDT',3521.80::numeric),
+  ('BNB/USDT','BNB','USDT',602.14::numeric),
+  ('SOL/USDT','SOL','USDT',182.36::numeric)
+) as q(pair,base_asset,quote_asset,last_price)
+where p.role = 'admin'
+on conflict (section_admin_id,pair) do nothing;
 
 create table if not exists public.trade_orders (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
-  pair text not null references public.market_quotes(pair),
+  section_admin_id uuid not null,
+  pair text not null,
   side text not null check (side in ('buy','sell')),
   product_type text not null check (product_type in ('duration','spot_market','spot_limit')),
   order_type text not null check (order_type in ('market','limit')),
@@ -122,7 +156,9 @@ create table if not exists public.trade_orders (
   constraint limit_fields_check check (
     (order_type = 'limit' and limit_price is not null and limit_price > 0)
     or (order_type = 'market' and limit_price is null)
-  )
+  ),
+  constraint trade_orders_section_pair_fk foreign key (section_admin_id,pair)
+    references public.market_quotes(section_admin_id,pair)
 );
 
 create index if not exists trade_orders_user_created_idx
@@ -190,7 +226,9 @@ begin
   select * into v_profile from public.profiles where id = v_user_id for update;
   if not found or v_profile.account_status <> 'active' then raise exception 'Account is not active'; end if;
 
-  select * into v_quote from public.market_quotes where pair = upper(trim(p_pair)) and is_enabled for share;
+  select * into v_quote from public.market_quotes
+    where section_admin_id = v_profile.section_admin_id
+      and pair = upper(trim(p_pair)) and is_enabled for share;
   if not found then raise exception 'Market is unavailable'; end if;
   if v_quote.quote_asset <> 'USDT' then raise exception 'This market is not enabled for this order type yet'; end if;
 
@@ -198,8 +236,8 @@ begin
   if v_balance < p_amount then raise exception 'Insufficient available balance'; end if;
 
   update public.profiles set virtual_balance = virtual_balance - p_amount where id = v_user_id returning virtual_balance into v_balance;
-  insert into public.trade_orders(user_id,pair,side,product_type,order_type,amount,entry_price,duration_seconds,expires_at,status)
-  values (v_user_id,v_quote.pair,p_side,'duration','market',p_amount,v_quote.last_price,p_duration_seconds,now() + make_interval(secs => p_duration_seconds),'open')
+  insert into public.trade_orders(user_id,section_admin_id,pair,side,product_type,order_type,amount,entry_price,duration_seconds,expires_at,status)
+  values (v_user_id,v_profile.section_admin_id,v_quote.pair,p_side,'duration','market',p_amount,v_quote.last_price,p_duration_seconds,now() + make_interval(secs => p_duration_seconds),'open')
   returning * into v_order;
 
   insert into public.account_ledger(user_id,order_id,entry_type,amount,balance_after,note,created_by)
