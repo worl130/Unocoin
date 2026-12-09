@@ -1,0 +1,195 @@
+-- Order and balance ledger foundation.
+-- Orders are internal account records; this migration does not connect to an external exchange.
+
+create table if not exists public.market_quotes (
+  pair text primary key,
+  base_asset text not null,
+  quote_asset text not null,
+  last_price numeric(28,10) not null check (last_price > 0),
+  is_enabled boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+
+insert into public.market_quotes(pair, base_asset, quote_asset, last_price)
+values
+  ('BTC/USDT','BTC','USDT',67420.50),
+  ('ETH/USDT','ETH','USDT',3521.80),
+  ('BNB/USDT','BNB','USDT',602.14),
+  ('SOL/USDT','SOL','USDT',182.36)
+on conflict (pair) do nothing;
+
+create table if not exists public.trade_orders (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  pair text not null references public.market_quotes(pair),
+  side text not null check (side in ('buy','sell')),
+  product_type text not null check (product_type in ('duration','spot_market','spot_limit')),
+  order_type text not null check (order_type in ('market','limit')),
+  amount numeric(20,8) not null check (amount > 0),
+  entry_price numeric(28,10) not null check (entry_price > 0),
+  limit_price numeric(28,10),
+  duration_seconds integer,
+  expires_at timestamptz,
+  status text not null default 'open' check (status in ('open','pending','completed','cancelled','rejected')),
+  outcome text check (outcome in ('win','loss','draw')),
+  pnl numeric(20,8),
+  result_price numeric(28,10),
+  settled_by uuid references auth.users(id),
+  settled_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint duration_fields_check check (
+    (product_type = 'duration' and duration_seconds between 5 and 86400 and expires_at is not null)
+    or (product_type <> 'duration' and duration_seconds is null and expires_at is null)
+  ),
+  constraint limit_fields_check check (
+    (order_type = 'limit' and limit_price is not null and limit_price > 0)
+    or (order_type = 'market' and limit_price is null)
+  )
+);
+
+create index if not exists trade_orders_user_created_idx
+  on public.trade_orders(user_id, created_at desc);
+create index if not exists trade_orders_open_expiry_idx
+  on public.trade_orders(status, expires_at) where status = 'open';
+
+create table if not exists public.account_ledger (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  order_id uuid references public.trade_orders(id),
+  entry_type text not null check (entry_type in ('order_debit','order_refund','trade_profit','trade_loss','admin_adjustment')),
+  amount numeric(20,8) not null,
+  balance_after numeric(20,8) not null,
+  note text,
+  created_by uuid references auth.users(id),
+  created_at timestamptz not null default now()
+);
+create index if not exists account_ledger_user_created_idx
+  on public.account_ledger(user_id, created_at desc);
+
+alter table public.market_quotes enable row level security;
+alter table public.trade_orders enable row level security;
+alter table public.account_ledger enable row level security;
+
+drop policy if exists market_quotes_read_enabled on public.market_quotes;
+create policy market_quotes_read_enabled on public.market_quotes
+  for select to anon, authenticated using (is_enabled);
+
+drop policy if exists trade_orders_read_own on public.trade_orders;
+create policy trade_orders_read_own on public.trade_orders
+  for select to authenticated using (auth.uid() = user_id);
+
+drop policy if exists account_ledger_read_own on public.account_ledger;
+create policy account_ledger_read_own on public.account_ledger
+  for select to authenticated using (auth.uid() = user_id);
+
+revoke insert, update, delete on public.trade_orders from anon, authenticated;
+revoke insert, update, delete on public.account_ledger from anon, authenticated;
+revoke insert, update, delete on public.market_quotes from anon, authenticated;
+
+create or replace function public.place_duration_order(
+  p_pair text,
+  p_side text,
+  p_amount numeric,
+  p_duration_seconds integer
+)
+returns public.trade_orders
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_user_id uuid := auth.uid();
+  v_profile public.profiles%rowtype;
+  v_quote public.market_quotes%rowtype;
+  v_order public.trade_orders%rowtype;
+  v_balance numeric(20,8);
+begin
+  if v_user_id is null then raise exception 'Sign in required'; end if;
+  if p_side not in ('buy','sell') then raise exception 'Choose buy or sell'; end if;
+  if p_amount is null or p_amount <= 0 or p_amount > 100000000 then raise exception 'Invalid order amount'; end if;
+  if p_duration_seconds not between 5 and 86400 then raise exception 'Duration is not available'; end if;
+
+  select * into v_profile from public.profiles where id = v_user_id for update;
+  if not found or v_profile.account_status <> 'active' then raise exception 'Account is not active'; end if;
+
+  select * into v_quote from public.market_quotes where pair = upper(trim(p_pair)) and is_enabled for share;
+  if not found then raise exception 'Market is unavailable'; end if;
+  if v_quote.quote_asset <> 'USDT' then raise exception 'This market is not enabled for this order type yet'; end if;
+
+  v_balance := coalesce(v_profile.virtual_balance,0);
+  if v_balance < p_amount then raise exception 'Insufficient available balance'; end if;
+
+  update public.profiles set virtual_balance = virtual_balance - p_amount where id = v_user_id returning virtual_balance into v_balance;
+  insert into public.trade_orders(user_id,pair,side,product_type,order_type,amount,entry_price,duration_seconds,expires_at,status)
+  values (v_user_id,v_quote.pair,p_side,'duration','market',p_amount,v_quote.last_price,p_duration_seconds,now() + make_interval(secs => p_duration_seconds),'open')
+  returning * into v_order;
+
+  insert into public.account_ledger(user_id,order_id,entry_type,amount,balance_after,note,created_by)
+  values (v_user_id,v_order.id,'order_debit',-p_amount,v_balance,'Fixed-duration order opened',v_user_id);
+
+  return v_order;
+end;
+$$;
+revoke all on function public.place_duration_order(text,text,numeric,integer) from public;
+grant execute on function public.place_duration_order(text,text,numeric,integer) to authenticated;
+
+create or replace function public.admin_settle_duration_order(
+  p_order_id uuid,
+  p_outcome text,
+  p_pnl numeric default 0,
+  p_result_price numeric default null,
+  p_note text default null
+)
+returns public.trade_orders
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_admin uuid := auth.uid();
+  v_order public.trade_orders%rowtype;
+  v_balance numeric(20,8);
+  v_credit numeric(20,8);
+begin
+  if v_admin is null or not exists (
+    select 1 from public.profiles where id = v_admin and role = 'admin' and account_status = 'active'
+  ) then raise exception 'Administrator access required'; end if;
+  if p_outcome not in ('win','loss','draw') then raise exception 'Invalid result'; end if;
+  if p_pnl is null or abs(p_pnl) > 100000000 then raise exception 'Invalid result amount'; end if;
+  if (p_outcome = 'win' and p_pnl <= 0) or (p_outcome = 'loss' and p_pnl >= 0) or (p_outcome = 'draw' and p_pnl <> 0) then
+    raise exception 'Result amount does not match the selected outcome';
+  end if;
+
+  select * into v_order from public.trade_orders where id = p_order_id and product_type = 'duration' for update;
+  if not found then raise exception 'Order not found'; end if;
+  if v_order.status <> 'open' then raise exception 'Order has already been settled or closed'; end if;
+  if v_order.expires_at > now() then raise exception 'Order duration has not finished'; end if;
+
+  update public.profiles
+    set virtual_balance = greatest(0, virtual_balance + v_order.amount + greatest(p_pnl,0))
+    where id = v_order.user_id
+    returning virtual_balance into v_balance;
+
+  -- A loss is recorded as a negative result; principal is returned only for win/draw.
+  if p_outcome = 'loss' then
+    update public.profiles set virtual_balance = greatest(0, virtual_balance + p_pnl) where id = v_order.user_id returning virtual_balance into v_balance;
+    v_credit := p_pnl;
+  else
+    v_credit := v_order.amount + p_pnl;
+  end if;
+
+  update public.trade_orders set status='completed', outcome=p_outcome, pnl=p_pnl,
+    result_price=p_result_price, settled_by=v_admin, settled_at=now(), updated_at=now()
+    where id=p_order_id returning * into v_order;
+
+  insert into public.account_ledger(user_id,order_id,entry_type,amount,balance_after,note,created_by)
+  values (v_order.user_id,p_order_id,
+    case when p_pnl > 0 then 'trade_profit' when p_pnl < 0 then 'trade_loss' else 'order_refund' end,
+    v_credit,v_balance,coalesce(p_note,'Order result recorded'),v_admin);
+
+  return v_order;
+end;
+$$;
+revoke all on function public.admin_settle_duration_order(uuid,text,numeric,numeric,text) from public;
+grant execute on function public.admin_settle_duration_order(uuid,text,numeric,numeric,text) to authenticated;
