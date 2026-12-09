@@ -166,17 +166,20 @@ begin
   if v_order.status <> 'open' then raise exception 'Order has already been settled or closed'; end if;
   if v_order.expires_at > now() then raise exception 'Order duration has not finished'; end if;
 
-  update public.profiles
-    set virtual_balance = greatest(0, virtual_balance + v_order.amount + greatest(p_pnl,0))
-    where id = v_order.user_id
-    returning virtual_balance into v_balance;
-
-  -- A loss is recorded as a negative result; principal is returned only for win/draw.
-  if p_outcome = 'loss' then
-    update public.profiles set virtual_balance = greatest(0, virtual_balance + p_pnl) where id = v_order.user_id returning virtual_balance into v_balance;
-    v_credit := p_pnl;
-  else
+  -- The stake was debited when the order opened. Return principal only for a win or draw.
+  if p_outcome = 'win' then
     v_credit := v_order.amount + p_pnl;
+  elsif p_outcome = 'draw' then
+    v_credit := v_order.amount;
+  else
+    v_credit := 0;
+  end if;
+
+  if v_credit > 0 then
+    update public.profiles set virtual_balance = virtual_balance + v_credit
+      where id = v_order.user_id returning virtual_balance into v_balance;
+  else
+    select virtual_balance into v_balance from public.profiles where id = v_order.user_id;
   end if;
 
   update public.trade_orders set status='completed', outcome=p_outcome, pnl=p_pnl,
