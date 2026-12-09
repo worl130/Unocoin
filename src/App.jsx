@@ -41,6 +41,7 @@ function App() {
   const [marketQuotes, setMarketQuotes] = useState([]);
   const [assetBalances, setAssetBalances] = useState([]);
   const [spotOrderType, setSpotOrderType] = useState("market");
+  const [spotLimitPrice, setSpotLimitPrice] = useState("67420.50");
   const [tradeBusy, setTradeBusy] = useState(false);
   const [clockNow, setClockNow] = useState(Date.now());
   const [sectionOrders, setSectionOrders] = useState([]);
@@ -159,6 +160,19 @@ function App() {
     if (!error) setOrders(data || []);
   }
 
+  async function cancelOrder(order) {
+    setTradeBusy(true);
+    try {
+      const { error } = await supabase.rpc("cancel_spot_limit_order", { p_order_id: order.id });
+      if (error) throw error;
+      setTradeNotice("Limit order cancelled.");
+      await Promise.all([loadOrders(), loadBalances()]);
+      const { data } = await supabase.from("profiles").select("id,display_name,role,account_status,virtual_balance,section_admin_id,is_main_admin").eq("id", session.user.id).single();
+      if (data) setProfile(data);
+    } catch (err) { setTradeNotice(err.message || "Could not cancel the order."); }
+    finally { setTradeBusy(false); }
+  }
+
   async function confirmOrder() {
     if (tradeMode === "spot") {
       if (spotOrderType !== "market") {
@@ -171,12 +185,16 @@ function App() {
       try {
         if (!supabase || !session?.user) throw new Error("Sign in to place an order.");
         const pair = `${tradeAsset}/${tradeAsset === "BTS" ? "INR" : "USDT"}`;
-        const { error } = await supabase.rpc("place_spot_market_order", {
-          p_pair: pair, p_side: tradeSide, p_amount: Number(tradeAmount)
-        });
+        const { error } = spotOrderType === "limit"
+          ? await supabase.rpc("place_spot_limit_order", {
+              p_pair: pair, p_side: tradeSide, p_amount: Number(tradeAmount), p_limit_price: Number(spotLimitPrice)
+            })
+          : await supabase.rpc("place_spot_market_order", {
+              p_pair: pair, p_side: tradeSide, p_amount: Number(tradeAmount)
+            });
         if (error) throw error;
         setShowConfirm(false);
-        setTradeNotice("Spot order completed.");
+        setTradeNotice(spotOrderType === "limit" ? "Limit order placed. It will fill when the market reaches your price." : "Spot order completed.");
         await Promise.all([
           loadOrders(), loadBalances(),
           supabase.from("profiles").select("id,display_name,role,account_status,virtual_balance,section_admin_id,is_main_admin").eq("id", session.user.id).single()
@@ -303,7 +321,7 @@ function App() {
             <div className="trade-form">
               <label>Trading pair<select value={tradeAsset} onChange={e=>setTradeAsset(e.target.value)}><option value="BTC">BTC / USDT</option><option value="ETH">ETH / USDT</option><option value="BNB">BNB / USDT</option><option value="SOL">SOL / USDT</option><option value="BTS">BTS / INR</option></select></label>
               <div className="trade-direction"><button className={tradeSide==="buy"?"buy active":"buy"} onClick={()=>setTradeSide("buy")}>Buy</button><button className={tradeSide==="sell"?"sell active":"sell"} onClick={()=>setTradeSide("sell")}>Sell</button></div>
-              {tradeMode==="spot" ? <label>Order type<select value={spotOrderType} onChange={e=>setSpotOrderType(e.target.value)}><option value="market">Market order</option><option value="limit">Limit order</option></select></label> : <label>Duration<select value={tradeDuration} onChange={e=>setTradeDuration(e.target.value)}><option value="30">30 seconds</option><option value="60">60 seconds</option><option value="120">120 seconds</option><option value="180">3 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select></label>}
+              {tradeMode==="spot" ? <><label>Order type<select value={spotOrderType} onChange={e=>setSpotOrderType(e.target.value)}><option value="market">Market order</option><option value="limit">Limit order</option></select></label>{spotOrderType==="limit" && <label>Limit price (USDT)<input type="number" min="0.00000001" step="any" value={spotLimitPrice} onChange={e=>setSpotLimitPrice(e.target.value)}/></label>}</> : <label>Duration<select value={tradeDuration} onChange={e=>setTradeDuration(e.target.value)}><option value="30">30 seconds</option><option value="60">60 seconds</option><option value="120">120 seconds</option><option value="180">3 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select></label>}
               <label>Trade amount (USDT)<input type="number" min="1" step="0.01" value={tradeAmount} onChange={e=>setTradeAmount(e.target.value)}/></label>
               <div className="trade-estimate"><span>Estimated order value</span><strong>$ {Math.max(0,Number(tradeAmount)||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</strong><small>Order validation and execution are being prepared.</small></div>
               <button className={"button trade-submit "+(tradeSide==="buy"?"trade-buy":"trade-sell")} onClick={()=>{setShowConfirm(true);setTradeNotice("");}}>Review {tradeSide} order</button>
@@ -312,6 +330,7 @@ function App() {
                 <div className="confirm-row"><span>Market</span><b>{tradeAsset}/{tradeAsset==="BTS"?"INR":"USDT"}</b></div>
                 <div className="confirm-row"><span>Trading mode</span><b>{tradeMode==="spot"?"Spot":"Fixed duration"}</b></div>
                 {tradeMode==="duration" && <div className="confirm-row"><span>Duration</span><b>{Number(tradeDuration)>=60?(Number(tradeDuration)%60===0?Number(tradeDuration)/60+" min":tradeDuration+" sec"):tradeDuration+" sec"}</b></div>}
+                {tradeMode==="spot" && spotOrderType==="limit" && <div className="confirm-row"><span>Limit price</span><b>${Number(spotLimitPrice).toLocaleString()}</b></div>}
                 <div className="confirm-row"><span>Trade amount</span><b>${Math.max(0,Number(tradeAmount)||0).toFixed(2)}</b></div>
                 <div className="confirm-actions"><button className="button button-outline" onClick={()=>setShowConfirm(false)}>Edit order</button><button className={"button "+(tradeSide==="buy"?"trade-buy":"trade-sell")} disabled={tradeBusy} onClick={confirmOrder}>{tradeBusy ? "Processing..." : "Confirm order"}</button></div>
               </div>}
@@ -333,6 +352,7 @@ function App() {
               <span><strong>{order.pair}</strong><small>{order.side.toUpperCase()} · {order.product_type === "duration" ? `${order.duration_seconds}s` : order.product_type}</small></span>
               <span><strong>{Number(order.amount).toLocaleString(undefined,{maximumFractionDigits:2})} USDT</strong><small>Entry {Number(order.entry_price).toLocaleString(undefined,{maximumFractionDigits:6})}</small></span>
               <span className="position-status">{order.status === "open" && order.expires_at ? (() => { const left = Math.max(0, Math.ceil((new Date(order.expires_at).getTime() - clockNow) / 1000)); return left > 0 ? `ACTIVE · ${String(Math.floor(left/60)).padStart(2,"0")}:${String(left%60).padStart(2,"0")}` : "AWAITING RESULT"; })() : order.status.toUpperCase()}</span>
+              {order.status === "pending" && order.product_type === "spot_limit" && <button className="cancel-order" disabled={tradeBusy} onClick={()=>cancelOrder(order)}>Cancel</button>}
             </div>)}
             {orders.length === 0 && <p className="muted">Your positions will appear here.</p>}
           </div>
