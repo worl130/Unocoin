@@ -109,7 +109,12 @@ function App() {
     const { data, error } = await supabase.from("trade_orders")
       .select("id,user_id,pair,side,product_type,amount,entry_price,duration_seconds,expires_at,status,outcome,pnl,created_at")
       .order("created_at", { ascending: false }).limit(50);
-    if (!error) setSectionOrders(data || []);
+    if (!error) {
+      const ids = [...new Set((data || []).map(order => order.user_id))];
+      const { data: accounts } = ids.length ? await supabase.from("profiles").select("id,display_name").in("id", ids) : { data: [] };
+      const names = new Map((accounts || []).map(account => [account.id, account.display_name || account.id.slice(0,8)]));
+      setSectionOrders((data || []).map(order => ({ ...order, accountName: names.get(order.user_id) || order.user_id.slice(0,8) })));
+    }
   }
 
   async function saveMarketQuote(e) {
@@ -418,7 +423,7 @@ function App() {
         <div className="settlement-tools"><label>Result amount (USDT)<input type="number" min="0" step="0.01" value={settlementAmount} onChange={e=>setSettlementAmount(e.target.value)}/></label><small>Win adds this amount as profit. Loss deducts this amount from the stake. Draw returns the stake.</small></div>
         <div className="roster-list">
           {sectionOrders.map(order=><div className="section-order-row" key={order.id}>
-            <span><strong>{order.pair} · {order.side.toUpperCase()}</strong><small>{order.id.slice(0,8)}… · {Number(order.amount).toFixed(2)} USDT · {order.status}</small></span>
+            <span><strong>{order.pair} · {order.side.toUpperCase()}</strong><small>{order.accountName} · {order.id.slice(0,8)}… · {Number(order.amount).toFixed(2)} USDT · {order.status}</small></span>
             {order.status === "open" && order.expires_at && new Date(order.expires_at).getTime() <= clockNow
               ? <span className="settlement-actions"><button disabled={busy} onClick={()=>settleOrder(order,"win")}>Win</button><button disabled={busy} onClick={()=>settleOrder(order,"loss")}>Loss</button><button disabled={busy} onClick={()=>settleOrder(order,"draw")}>Draw</button></span>
               : <strong className="position-status">{order.status === "open" ? "ACTIVE" : (order.outcome || order.status).toUpperCase()}</strong>}
