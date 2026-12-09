@@ -98,7 +98,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 begin
   if new.role = 'admin' then
     insert into public.market_quotes(section_admin_id,pair,base_asset,quote_asset,last_price)
