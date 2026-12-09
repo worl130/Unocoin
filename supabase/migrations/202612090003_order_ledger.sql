@@ -200,6 +200,43 @@ revoke insert, update, delete on public.trade_orders from anon, authenticated;
 revoke insert, update, delete on public.account_ledger from anon, authenticated;
 revoke insert, update, delete on public.market_quotes from anon, authenticated;
 
+
+create or replace function public.admin_update_market_quote(
+  p_section_admin_id uuid,
+  p_pair text,
+  p_price numeric,
+  p_enabled boolean default true
+)
+returns public.market_quotes
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_admin uuid := auth.uid();
+  v_quote public.market_quotes%rowtype;
+  v_is_main boolean;
+begin
+  select is_main_admin into v_is_main from public.profiles
+    where id = v_admin and role = 'admin' and account_status = 'active';
+  if not found then raise exception 'Administrator access required'; end if;
+  if not v_is_main and p_section_admin_id <> v_admin then
+    raise exception 'You can only edit markets in your own section';
+  end if;
+  if p_price is null or p_price <= 0 or p_price > 1000000000000 then
+    raise exception 'Enter a valid market price';
+  end if;
+  update public.market_quotes
+    set last_price = p_price, is_enabled = coalesce(p_enabled,true), updated_at = now()
+    where section_admin_id = p_section_admin_id and pair = upper(trim(p_pair))
+    returning * into v_quote;
+  if not found then raise exception 'Market pair not found in this section'; end if;
+  return v_quote;
+end;
+$;
+revoke all on function public.admin_update_market_quote(uuid,text,numeric,boolean) from public;
+grant execute on function public.admin_update_market_quote(uuid,text,numeric,boolean) to authenticated;
+
 create or replace function public.place_duration_order(
   p_pair text,
   p_side text,
