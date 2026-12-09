@@ -413,6 +413,78 @@ create policy asset_balances_read_own on public.asset_balances
   for select to authenticated using (auth.uid() = user_id or public.can_manage_account(user_id));
 revoke insert, update, delete on public.asset_balances from anon, authenticated;
 
+create table if not exists public.guidance_messages (
+  id uuid primary key default gen_random_uuid(),
+  section_admin_id uuid not null references public.profiles(id) on delete cascade,
+  created_by uuid not null references auth.users(id),
+  command text not null check (command in ('BUY','SELL','HOLD','WAIT','STOP TRADING','RESUME TRADING','MARKET UPDATE','PRICE ALERT','SESSION STARTED','SESSION ENDED')),
+  message text not null default '',
+  audience text not null check (audience in ('all','selected')),
+  target_user_ids uuid[] not null default '{}',
+  created_at timestamptz not null default now(),
+  constraint guidance_audience_targets_check check (
+    (audience='all' and cardinality(target_user_ids)=0)
+    or (audience='selected' and cardinality(target_user_ids)>0)
+  )
+);
+create index if not exists guidance_messages_section_created_idx
+  on public.guidance_messages(section_admin_id,created_at desc);
+alter table public.guidance_messages enable row level security;
+drop policy if exists guidance_messages_read_allowed on public.guidance_messages;
+create policy guidance_messages_read_allowed on public.guidance_messages
+  for select to authenticated using (
+    public.can_manage_account(section_admin_id)
+    or exists (
+      select 1 from public.profiles account_profile
+      where account_profile.id=auth.uid()
+        and account_profile.section_admin_id=guidance_messages.section_admin_id
+        and (guidance_messages.audience='all' or auth.uid()=any(guidance_messages.target_user_ids))
+    )
+  );
+revoke insert, update, delete on public.guidance_messages from anon, authenticated;
+
+create or replace function public.publish_guidance(
+  p_command text,
+  p_message text default '',
+  p_target_user_ids uuid[] default null
+)
+returns public.guidance_messages
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_admin uuid := auth.uid();
+  v_section uuid;
+  v_audience text;
+  v_targets uuid[] := coalesce(p_target_user_ids,'{}'::uuid[]);
+  v_row public.guidance_messages%rowtype;
+begin
+  select section_admin_id into v_section from public.profiles
+    where id=v_admin and role='admin' and account_status='active';
+  if not found then raise exception 'Administrator access required'; end if;
+  if p_command is null or p_command not in ('BUY','SELL','HOLD','WAIT','STOP TRADING','RESUME TRADING','MARKET UPDATE','PRICE ALERT','SESSION STARTED','SESSION ENDED') then
+    raise exception 'Choose a valid instruction';
+  end if;
+  if length(coalesce(p_message,'')) > 1000 then raise exception 'Message is too long'; end if;
+  if cardinality(v_targets)=0 then
+    v_audience := 'all';
+    v_targets := '{}';
+  else
+    v_audience := 'selected';
+    if exists (select 1 from unnest(v_targets) target_id where not public.can_manage_account(target_id)) then
+      raise exception 'One or more accounts are outside your section';
+    end if;
+  end if;
+  insert into public.guidance_messages(section_admin_id,created_by,command,message,audience,target_user_ids)
+  values (v_section,v_admin,p_command,coalesce(p_message,''),v_audience,v_targets)
+  returning * into v_row;
+  return v_row;
+end;
+$;
+revoke all on function public.publish_guidance(text,text,uuid[]) from public;
+grant execute on function public.publish_guidance(text,text,uuid[]) to authenticated;
+
 create or replace function public.place_spot_market_order(
   p_pair text,
   p_side text,
