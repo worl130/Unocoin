@@ -37,6 +37,8 @@ function App() {
   const [guideCommand, setGuideCommand] = useState("WAIT");
   const [guideAudience, setGuideAudience] = useState("all");
   const [guideNotice, setGuideNotice] = useState("");
+  const [orders, setOrders] = useState([]);
+  const [tradeBusy, setTradeBusy] = useState(false);
 
   useEffect(() => {
     if (!supabase) return;
@@ -54,6 +56,7 @@ function App() {
   }, [session]);
 
   const markets = useMemo(() => sampleMarkets.filter((row) => row.join(" ").toLowerCase().includes(query.toLowerCase())), [query]);
+  useEffect(() => { if (session?.user) loadOrders(); else setOrders([]); }, [session]);
 
   async function submitAuth(e) {
     e.preventDefault(); setBusy(true); setNotice("");
@@ -79,6 +82,41 @@ function App() {
   }
 
   async function signOut() { await supabase.auth.signOut(); setSession(null); setProfile(null); setStudents([]); setNotice("You have signed out."); }
+
+  async function loadOrders() {
+    if (!supabase || !session?.user) return;
+    const { data, error } = await supabase.from("trade_orders").select("*").eq("user_id", session.user.id).order("created_at", { ascending: false }).limit(30);
+    if (!error) setOrders(data || []);
+  }
+
+  async function confirmOrder() {
+    if (tradeMode !== "duration") {
+      setShowConfirm(false);
+      setTradeNotice("Spot order placement is being connected. Fixed-duration orders are available first.");
+      return;
+    }
+    setTradeBusy(true);
+    setTradeNotice("");
+    try {
+      if (!supabase || !session?.user) throw new Error("Sign in to place an order.");
+      const pair = `${tradeAsset}/${tradeAsset === "BTS" ? "INR" : "USDT"}`;
+      const { error } = await supabase.rpc("place_duration_order", {
+        p_pair: pair, p_side: tradeSide, p_amount: Number(tradeAmount), p_duration_seconds: Number(tradeDuration)
+      });
+      if (error) throw error;
+      setShowConfirm(false);
+      setTradeNotice("Order started. Your position is now active.");
+      await Promise.all([
+        loadOrders(),
+        supabase.from("profiles").select("id,display_name,role,account_status,virtual_balance").eq("id", session.user.id).single()
+          .then(({ data: nextProfile }) => { if (nextProfile) setProfile(nextProfile); })
+      ]);
+    } catch (err) {
+      setTradeNotice(err.message || "The order could not be placed.");
+    } finally {
+      setTradeBusy(false);
+    }
+  }
 
   async function loadStudents() {
     if (!supabase) return;
@@ -183,7 +221,7 @@ function App() {
                 <div className="confirm-row"><span>Trading mode</span><b>{tradeMode==="spot"?"Spot":"Fixed duration"}</b></div>
                 {tradeMode==="duration" && <div className="confirm-row"><span>Duration</span><b>{Number(tradeDuration)>=60?(Number(tradeDuration)%60===0?Number(tradeDuration)/60+" min":tradeDuration+" sec"):tradeDuration+" sec"}</b></div>}
                 <div className="confirm-row"><span>Trade amount</span><b>${Math.max(0,Number(tradeAmount)||0).toFixed(2)}</b></div>
-                <div className="confirm-actions"><button className="button button-outline" onClick={()=>setShowConfirm(false)}>Edit order</button><button className={"button "+(tradeSide==="buy"?"trade-buy":"trade-sell")} onClick={()=>{setShowConfirm(false);setTradeNotice("Preview only: final order submission and balance updates will be enabled after secure backend execution is connected.");}}>Confirm order</button></div>
+                <div className="confirm-actions"><button className="button button-outline" onClick={()=>setShowConfirm(false)}>Edit order</button><button className={"button "+(tradeSide==="buy"?"trade-buy":"trade-sell")} disabled={tradeBusy} onClick={confirmOrder}>{tradeBusy ? "Processing..." : "Confirm order"}</button></div>
               </div>}
               {tradeNotice && <p className="notice trade-notice" role="status">{tradeNotice}</p>}
             </div>
@@ -194,6 +232,17 @@ function App() {
               <div className="market-spark"><svg viewBox="0 0 420 120" preserveAspectRatio="none"><path d="M0 96 C25 88 34 100 58 76 S94 86 120 61 S155 75 184 48 S215 64 245 39 S282 52 310 28 S345 42 372 19 S400 24 420 8" fill="none" stroke="#43d6ac" strokeWidth="3"/></svg></div>
               <div className="market-panel-stats"><span>24h high <b>68,190.00</b></span><span>24h low <b>65,820.00</b></span><span>24h volume <b>1,284.6 BTC</b></span></div>
             </div>
+          </div>
+        </div>
+        <div className="positions-panel">
+          <div className="portfolio-heading"><div><div className="eyebrow">ACCOUNT ACTIVITY</div><h3>Recent positions</h3></div><button className="button button-outline" onClick={loadOrders}>Refresh</button></div>
+          <div className="positions-list">
+            {orders.map(order => <div className="position-row" key={order.id}>
+              <span><strong>{order.pair}</strong><small>{order.side.toUpperCase()} · {order.product_type === "duration" ? `${order.duration_seconds}s` : order.product_type}</small></span>
+              <span><strong>{Number(order.amount).toLocaleString(undefined,{maximumFractionDigits:2})} USDT</strong><small>Entry {Number(order.entry_price).toLocaleString(undefined,{maximumFractionDigits:6})}</small></span>
+              <span className="position-status">{order.status === "open" && order.expires_at ? "ACTIVE" : order.status.toUpperCase()}</span>
+            </div>)}
+            {orders.length === 0 && <p className="muted">Your positions will appear here.</p>}
           </div>
         </div>
       </section>}
@@ -241,7 +290,7 @@ function App() {
           </article>
         </div>
         <div className="roster-head"><h3>Account roster</h3><button className="button button-outline" onClick={loadStudents} disabled={busy}><RefreshCw size={14}/> Refresh list</button></div>
-        <div className="roster-list">{students.map(s=><div className="roster-row" key={s.id}><span><strong>{s.display_name || "Account"}</strong><small>{s.id.slice(0,8)}…</small></span><strong>{Number(s.virtual_balance || 0).toLocaleString()} USD</strong><span className="role-tag">{s.account_status}</span></div>)}{students.length===0 && <p className="muted">Select “Refresh list” to load your students.</p>}</div>
+        <div className="roster-list">{students.map(s=><div className="roster-row" key={s.id}><span><strong>{s.display_name || "Account"}</strong><small>{s.id.slice(0,8)}…</small></span><strong>{Number(s.virtual_balance || 0).toLocaleString()} USD</strong><span className="role-tag">{s.account_status}</span></div>)}{students.length===0 && <p className="muted">Select “Refresh list” to load accounts.</p>}</div>
       </section>}
 
       <section className="feature-grid section" id="features"><div className="section-heading"><div><div className="eyebrow">PLATFORM TOOLS</div><h2>Everything in one workspace</h2></div></div>
