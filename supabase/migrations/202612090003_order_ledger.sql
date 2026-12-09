@@ -106,7 +106,9 @@ begin
       (new.id,'BTC/USDT','BTC','USDT',67420.50),
       (new.id,'ETH/USDT','ETH','USDT',3521.80),
       (new.id,'BNB/USDT','BNB','USDT',602.14),
-      (new.id,'SOL/USDT','SOL','USDT',182.36)
+      (new.id,'SOL/USDT','SOL','USDT',182.36),
+      (new.id,'XRP/USDT','XRP','USDT',0.6241),
+      (new.id,'ADA/USDT','ADA','USDT',0.4825)
     on conflict (section_admin_id,pair) do nothing;
   end if;
   return new;
@@ -123,7 +125,9 @@ cross join (values
   ('BTC/USDT','BTC','USDT',67420.50::numeric),
   ('ETH/USDT','ETH','USDT',3521.80::numeric),
   ('BNB/USDT','BNB','USDT',602.14::numeric),
-  ('SOL/USDT','SOL','USDT',182.36::numeric)
+  ('SOL/USDT','SOL','USDT',182.36::numeric),
+  ('XRP/USDT','XRP','USDT',0.6241::numeric),
+  ('ADA/USDT','ADA','USDT',0.4825::numeric)
 ) as q(pair,base_asset,quote_asset,last_price)
 where p.role = 'admin'
 on conflict (section_admin_id,pair) do nothing;
