@@ -237,6 +237,87 @@ $;
 revoke all on function public.admin_update_market_quote(uuid,text,numeric,boolean) from public;
 grant execute on function public.admin_update_market_quote(uuid,text,numeric,boolean) to authenticated;
 
+create table if not exists public.asset_balances (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  asset text not null,
+  quantity numeric(28,12) not null default 0 check (quantity >= 0),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, asset)
+);
+alter table public.asset_balances enable row level security;
+drop policy if exists asset_balances_read_own on public.asset_balances;
+create policy asset_balances_read_own on public.asset_balances
+  for select to authenticated using (auth.uid() = user_id or public.can_manage_account(user_id));
+revoke insert, update, delete on public.asset_balances from anon, authenticated;
+
+create or replace function public.place_spot_market_order(
+  p_pair text,
+  p_side text,
+  p_amount numeric
+)
+returns public.trade_orders
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_user_id uuid := auth.uid();
+  v_profile public.profiles%rowtype;
+  v_quote public.market_quotes%rowtype;
+  v_order public.trade_orders%rowtype;
+  v_quantity numeric(28,12);
+  v_balance numeric(20,8);
+  v_held numeric(28,12);
+begin
+  if v_user_id is null then raise exception 'Sign in required'; end if;
+  if p_side is null or p_side not in ('buy','sell') then raise exception 'Choose buy or sell'; end if;
+  if p_amount is null or p_amount <= 0 or p_amount > 100000000 then raise exception 'Invalid order amount'; end if;
+
+  select * into v_profile from public.profiles where id = v_user_id for update;
+  if not found or v_profile.account_status <> 'active' then raise exception 'Account is not active'; end if;
+
+  select * into v_quote from public.market_quotes
+    where section_admin_id = v_profile.section_admin_id
+      and pair = upper(trim(p_pair)) and is_enabled for share;
+  if not found then raise exception 'Market is unavailable'; end if;
+  if v_quote.quote_asset <> 'USDT' then raise exception 'This pair is not enabled for spot orders yet'; end if;
+
+  v_quantity := round(p_amount / v_quote.last_price, 12);
+  if v_quantity <= 0 then raise exception 'Order amount is too small'; end if;
+
+  if p_side = 'buy' then
+    if v_profile.virtual_balance < p_amount then raise exception 'Insufficient available balance'; end if;
+    update public.profiles set virtual_balance = virtual_balance - p_amount
+      where id = v_user_id returning virtual_balance into v_balance;
+    insert into public.asset_balances(user_id,asset,quantity)
+      values (v_user_id,v_quote.base_asset,v_quantity)
+      on conflict (user_id,asset) do update
+      set quantity = public.asset_balances.quantity + excluded.quantity, updated_at = now();
+  else
+    select quantity into v_held from public.asset_balances
+      where user_id = v_user_id and asset = v_quote.base_asset for update;
+    if coalesce(v_held,0) < v_quantity then raise exception 'Insufficient asset balance'; end if;
+    update public.asset_balances set quantity = quantity - v_quantity, updated_at = now()
+      where user_id = v_user_id and asset = v_quote.base_asset;
+    update public.profiles set virtual_balance = virtual_balance + p_amount
+      where id = v_user_id returning virtual_balance into v_balance;
+  end if;
+
+  insert into public.trade_orders(user_id,section_admin_id,pair,side,product_type,order_type,amount,entry_price,status,settled_at)
+  values (v_user_id,v_profile.section_admin_id,v_quote.pair,p_side,'spot_market','market',p_amount,v_quote.last_price,'completed',now())
+  returning * into v_order;
+
+  insert into public.account_ledger(user_id,order_id,entry_type,amount,balance_after,note,created_by)
+  values (v_user_id,v_order.id,case when p_side='buy' then 'order_debit' else 'order_refund' end,
+    case when p_side='buy' then -p_amount else p_amount end,v_balance,
+    case when p_side='buy' then 'Spot purchase completed' else 'Spot sale completed' end,v_user_id);
+
+  return v_order;
+end;
+$;
+revoke all on function public.place_spot_market_order(text,text,numeric) from public;
+grant execute on function public.place_spot_market_order(text,text,numeric) to authenticated;
+
 create or replace function public.place_duration_order(
   p_pair text,
   p_side text,
