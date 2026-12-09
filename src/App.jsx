@@ -415,7 +415,7 @@ function App() {
         <div className="roster-list">{students.map(s=><div className="roster-row" key={s.id}><span><strong>{s.display_name || "Account"}</strong><small>{s.id.slice(0,8)}…</small></span><strong>{Number(s.virtual_balance || 0).toLocaleString()} USD</strong><span className="role-tag">{s.account_status}</span></div>)}{students.length===0 && <p className="muted">Select “Refresh list” to load accounts.</p>}</div>
 
         <div className="roster-head"><h3>Section orders</h3><button className="button button-outline" onClick={loadSectionOrders} disabled={busy}><RefreshCw size={14}/> Refresh orders</button></div>
-        <div className="settlement-tools"><label>Result amount (USDT)<input type="number" min="0" step="0.01" value={settlementAmount} onChange={e=>setSettlementAmount(e.target.value)}/></label><small>Win adds this amount as profit. Loss records the stake as lost. Draw returns the stake.</small></div>
+        <div className="settlement-tools"><label>Result amount (USDT)<input type="number" min="0" step="0.01" value={settlementAmount} onChange={e=>setSettlementAmount(e.target.value)}/></label><small>Win adds this amount as profit. Loss deducts this amount from the stake. Draw returns the stake.</small></div>
         <div className="roster-list">
           {sectionOrders.map(order=><div className="section-order-row" key={order.id}>
             <span><strong>{order.pair} · {order.side.toUpperCase()}</strong><small>{order.id.slice(0,8)}… · {Number(order.amount).toFixed(2)} USDT · {order.status}</small></span>
