@@ -130,3 +130,14 @@
 .auth-route-footer{display:flex;justify-content:space-between;padding:20px clamp(20px,6vw,84px);border-top:1px solid var(--line);color:#74859a;font-size:11px}
 .auth-route-footer a{color:#a9b8ca;text-decoration:none}
 @media(max-width:760px){.auth-route-main{grid-template-columns:1fr;gap:28px;padding:36px 0}.auth-route-aside h1{font-size:38px}.auth-route-aside p{font-size:12px}.auth-route-card{padding:20px}.auth-route-header{height:66px}}
+
+
+/* Position history */
+.positions-panel{margin-top:18px;padding:21px;background:#111b2a;border:1px solid var(--line);border-radius:14px}
+.positions-list{display:grid;gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.position-row{display:grid;grid-template-columns:1.2fr 1fr auto;align-items:center;gap:14px;padding:13px 15px;border-bottom:1px solid var(--line);font-size:11px}
+.position-row:last-child{border-bottom:0}
+.position-row>span{display:grid;gap:5px}
+.position-row small{color:#8291a7;font-size:10px}
+.position-status{color:var(--mint);font-size:9px;font-weight:700;letter-spacing:.7px}
+@media(max-width:680px){.positions-panel{padding:15px}.position-row{grid-template-columns:1fr 1fr;gap:10px}.position-status{grid-column:1/-1}}
