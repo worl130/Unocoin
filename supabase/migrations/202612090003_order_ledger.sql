@@ -1,6 +1,71 @@
 -- Order and balance ledger foundation.
 -- Orders are internal account records; this migration does not connect to an external exchange.
 
+-- Establish isolated admin sections. The oldest existing administrator becomes Main Admin.
+alter table public.profiles
+  add column if not exists is_main_admin boolean not null default false,
+  add column if not exists section_admin_id uuid references public.profiles(id) on delete set null;
+
+update public.profiles
+set is_main_admin = true, section_admin_id = id
+where id = (
+  select id from public.profiles
+  where role = 'admin' and account_status = 'active'
+  order by created_at asc limit 1
+) and not exists (select 1 from public.profiles where is_main_admin);
+
+update public.profiles
+set section_admin_id = id
+where role = 'admin' and section_admin_id is null;
+
+drop policy if exists profiles_admin_read_roster on public.profiles;
+create policy profiles_admin_read_roster on public.profiles
+  for select to authenticated
+  using (
+    exists (
+      select 1 from public.profiles me
+      where me.id = auth.uid() and me.role = 'admin' and me.account_status = 'active'
+        and (me.is_main_admin or public.profiles.section_admin_id = auth.uid())
+    )
+  );
+
+-- Assign every registration to the administrator who issued its invite.
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_code text;
+  v_role text := 'student';
+  v_section_admin uuid;
+  v_main_admin boolean := false;
+begin
+  if exists (select 1 from public.classroom_admin_bootstrap where lower(email) = lower(new.email)) then
+    delete from public.classroom_admin_bootstrap where lower(email) = lower(new.email);
+    v_role := 'admin';
+    v_main_admin := true;
+    v_section_admin := new.id;
+  else
+    v_code := coalesce(new.raw_user_meta_data ->> 'invite_code', '');
+    if v_code = '' then raise exception 'An access code is required'; end if;
+    update public.classroom_invites
+      set uses = uses + 1
+      where code_hash = encode(extensions.digest(upper(trim(v_code)), 'sha256'), 'hex')
+        and is_active and uses < max_uses and expires_at > now()
+      returning created_by into v_section_admin;
+    if not found then raise exception 'The access code is invalid, expired, or fully used'; end if;
+  end if;
+
+  insert into public.profiles (id, display_name, role, account_status, virtual_balance, is_main_admin, section_admin_id)
+  values (new.id, coalesce(new.raw_user_meta_data ->> 'display_name', ''), v_role, 'active', 10000, v_main_admin, v_section_admin)
+  on conflict (id) do nothing;
+  return new;
+end;
+$;
+
+
 create table if not exists public.market_quotes (
   pair text primary key,
   base_asset text not null,
@@ -163,6 +228,12 @@ begin
 
   select * into v_order from public.trade_orders where id = p_order_id and product_type = 'duration' for update;
   if not found then raise exception 'Order not found'; end if;
+  if not exists (
+    select 1 from public.profiles owner_profile
+    join public.profiles admin_profile on admin_profile.id = v_admin
+    where owner_profile.id = v_order.user_id
+      and (admin_profile.is_main_admin or owner_profile.section_admin_id = v_admin)
+  ) then raise exception 'This account is outside your section'; end if;
   if v_order.status <> 'open' then raise exception 'Order has already been settled or closed'; end if;
   if v_order.expires_at > now() then raise exception 'Order duration has not finished'; end if;
 
