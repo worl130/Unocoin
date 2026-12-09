@@ -458,6 +458,8 @@ declare
   v_section uuid;
   v_audience text;
   v_targets uuid[] := coalesce(p_target_user_ids,'{}'::uuid[]);
+  v_target_section uuid;
+  v_section_count integer;
   v_row public.guidance_messages%rowtype;
 begin
   select section_admin_id into v_section from public.profiles
@@ -472,9 +474,14 @@ begin
     v_targets := '{}';
   else
     v_audience := 'selected';
+    select min(section_admin_id), count(distinct section_admin_id)
+      into v_target_section,v_section_count
+      from public.profiles where id=any(v_targets);
+    if v_section_count is distinct from 1 then raise exception 'Select accounts from one section'; end if;
     if exists (select 1 from unnest(v_targets) target_id where not public.can_manage_account(target_id)) then
       raise exception 'One or more accounts are outside your section';
     end if;
+    v_section := v_target_section;
   end if;
   insert into public.guidance_messages(section_admin_id,created_by,command,message,audience,target_user_ids)
   values (v_section,v_admin,p_command,coalesce(p_message,''),v_audience,v_targets)
