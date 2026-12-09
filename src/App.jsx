@@ -154,6 +154,13 @@ function App() {
     if (!error) setAssetBalances(data || []);
   }
 
+  async function refreshAccount() {
+    if (!session?.user) return;
+    await Promise.all([loadOrders(), loadBalances()]);
+    const { data } = await supabase.from("profiles").select("id,display_name,role,account_status,virtual_balance,section_admin_id,is_main_admin").eq("id", session.user.id).single();
+    if (data) setProfile(data);
+  }
+
   async function loadOrders() {
     if (!supabase || !session?.user) return;
     const { data, error } = await supabase.from("trade_orders").select("*").eq("user_id", session.user.id).order("created_at", { ascending: false }).limit(30);
@@ -314,7 +321,7 @@ function App() {
           <div className="trade-mode-switch"><button className={tradeMode==="spot"?"active":""} onClick={()=>{setTradeMode("spot");setTradeNotice("");}}>Spot</button><button className={tradeMode==="duration"?"active":""} onClick={()=>{setTradeMode("duration");setTradeNotice("");}}>Fixed duration</button></div>
           <div className="trade-layout">
             <div className="trade-form">
-              <label>Trading pair<select value={tradeAsset} onChange={e=>setTradeAsset(e.target.value)}><option value="BTC">BTC / USDT</option><option value="ETH">ETH / USDT</option><option value="BNB">BNB / USDT</option><option value="SOL">SOL / USDT</option><option value="BTS">BTS / INR</option></select></label>
+              <label>Trading pair<select value={tradeAsset} onChange={e=>{setTradeAsset(e.target.value);const pair=`${e.target.value}/${e.target.value==="BTS"?"INR":"USDT"}`;const q=marketQuotes.find(item=>item.pair===pair);if(q)setSpotLimitPrice(String(q.last_price));}}><option value="BTC">BTC / USDT</option><option value="ETH">ETH / USDT</option><option value="BNB">BNB / USDT</option><option value="SOL">SOL / USDT</option><option value="BTS">BTS / INR</option></select></label>
               <div className="trade-direction"><button className={tradeSide==="buy"?"buy active":"buy"} onClick={()=>setTradeSide("buy")}>Buy</button><button className={tradeSide==="sell"?"sell active":"sell"} onClick={()=>setTradeSide("sell")}>Sell</button></div>
               {tradeMode==="spot" ? <><label>Order type<select value={spotOrderType} onChange={e=>setSpotOrderType(e.target.value)}><option value="market">Market order</option><option value="limit">Limit order</option></select></label>{spotOrderType==="limit" && <label>Limit price (USDT)<input type="number" min="0.00000001" step="any" value={spotLimitPrice} onChange={e=>setSpotLimitPrice(e.target.value)}/></label>}</> : <label>Duration<select value={tradeDuration} onChange={e=>setTradeDuration(e.target.value)}><option value="30">30 seconds</option><option value="60">60 seconds</option><option value="120">120 seconds</option><option value="180">3 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select></label>}
               <label>Trade amount (USDT)<input type="number" min="1" step="0.01" value={tradeAmount} onChange={e=>setTradeAmount(e.target.value)}/></label>
@@ -341,7 +348,7 @@ function App() {
           </div>
         </div>
         <div className="positions-panel">
-          <div className="portfolio-heading"><div><div className="eyebrow">ACCOUNT ACTIVITY</div><h3>Recent positions</h3></div><button className="button button-outline" onClick={loadOrders}>Refresh</button></div>
+          <div className="portfolio-heading"><div><div className="eyebrow">ACCOUNT ACTIVITY</div><h3>Recent positions</h3></div><button className="button button-outline" onClick={refreshAccount}>Refresh</button></div>
           <div className="positions-list">
             {orders.map(order => <div className="position-row" key={order.id}>
               <span><strong>{order.pair}</strong><small>{order.side.toUpperCase()} · {order.product_type === "duration" ? `${order.duration_seconds}s` : order.product_type}</small></span>
