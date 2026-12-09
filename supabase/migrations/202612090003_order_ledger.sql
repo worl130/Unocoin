@@ -234,7 +234,9 @@ begin
     where section_admin_id = p_section_admin_id and pair = upper(trim(p_pair))
     returning * into v_quote;
   if not found then raise exception 'Market pair not found in this section'; end if;
-  perform public.process_section_limit_orders(p_section_admin_id,v_quote.pair,v_quote.last_price);
+  if v_quote.is_enabled then
+    perform public.process_section_limit_orders(p_section_admin_id,v_quote.pair,v_quote.last_price);
+  end if;
   return v_quote;
 end;
 $;
