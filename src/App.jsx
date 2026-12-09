@@ -39,6 +39,8 @@ function App() {
   const [guideNotice, setGuideNotice] = useState("");
   const [orders, setOrders] = useState([]);
   const [marketQuotes, setMarketQuotes] = useState([]);
+  const [assetBalances, setAssetBalances] = useState([]);
+  const [spotOrderType, setSpotOrderType] = useState("market");
   const [tradeBusy, setTradeBusy] = useState(false);
   const [clockNow, setClockNow] = useState(Date.now());
   const [sectionOrders, setSectionOrders] = useState([]);
@@ -66,7 +68,7 @@ function App() {
     const quote = marketQuotes.find((item) => item.pair === row[2]);
     return quote ? [row[0], row[1], row[2], Number(quote.last_price).toLocaleString(undefined,{maximumFractionDigits:8}), row[4], row[5]] : row;
   }).filter((row) => row.join(" ").toLowerCase().includes(query.toLowerCase())), [query, marketQuotes]);
-  useEffect(() => { if (session?.user) loadOrders(); else setOrders([]); }, [session]);
+  useEffect(() => { if (session?.user) { loadOrders(); loadBalances(); } else { setOrders([]); setAssetBalances([]); } }, [session]);
   useEffect(() => { if (profile?.role === "admin") loadSectionOrders(); else setSectionOrders([]); }, [profile]);
   useEffect(() => {
     if (!supabase || !profile?.section_admin_id) { setMarketQuotes([]); return; }
@@ -145,6 +147,12 @@ function App() {
     finally { setBusy(false); }
   }
 
+  async function loadBalances() {
+    if (!supabase || !session?.user) return;
+    const { data, error } = await supabase.from("asset_balances").select("asset,quantity").eq("user_id", session.user.id).order("asset");
+    if (!error) setAssetBalances(data || []);
+  }
+
   async function loadOrders() {
     if (!supabase || !session?.user) return;
     const { data, error } = await supabase.from("trade_orders").select("*").eq("user_id", session.user.id).order("created_at", { ascending: false }).limit(30);
@@ -152,9 +160,30 @@ function App() {
   }
 
   async function confirmOrder() {
-    if (tradeMode !== "duration") {
-      setShowConfirm(false);
-      setTradeNotice("Spot order placement is being connected. Fixed-duration orders are available first.");
+    if (tradeMode === "spot") {
+      if (spotOrderType !== "market") {
+        setShowConfirm(false);
+        setTradeNotice("Limit order execution is being connected. Market orders are available now.");
+        return;
+      }
+      setTradeBusy(true);
+      setTradeNotice("");
+      try {
+        if (!supabase || !session?.user) throw new Error("Sign in to place an order.");
+        const pair = `${tradeAsset}/${tradeAsset === "BTS" ? "INR" : "USDT"}`;
+        const { error } = await supabase.rpc("place_spot_market_order", {
+          p_pair: pair, p_side: tradeSide, p_amount: Number(tradeAmount)
+        });
+        if (error) throw error;
+        setShowConfirm(false);
+        setTradeNotice("Spot order completed.");
+        await Promise.all([
+          loadOrders(), loadBalances(),
+          supabase.from("profiles").select("id,display_name,role,account_status,virtual_balance,section_admin_id,is_main_admin").eq("id", session.user.id).single()
+            .then(({ data: nextProfile }) => { if (nextProfile) setProfile(nextProfile); })
+        ]);
+      } catch (err) { setTradeNotice(err.message || "The order could not be placed."); }
+      finally { setTradeBusy(false); }
       return;
     }
     setTradeBusy(true);
@@ -261,9 +290,10 @@ function App() {
         <div className="section-heading"><div><div className="eyebrow">ACCOUNT OVERVIEW</div><h2>Welcome, {profile?.display_name || session.user.email}</h2><p>Your account summary and portfolio balance.</p></div><span className="role-tag">{profile?.role === "admin" ? "Administrator" : "Account"}</span></div>
         <div className="student-summary"><div><span>Available balance</span><strong>{Number(profile?.virtual_balance || 0).toLocaleString(undefined,{maximumFractionDigits:2})} USD</strong></div><div><span>Account status</span><strong>{profile?.account_status || "active"}</strong></div><div><span>Account email</span><strong>{session.user.email}</strong></div></div>
         <div className="portfolio-block">
-          <div className="portfolio-heading"><div><div className="eyebrow">MY PORTFOLIO</div><h3>Asset holdings</h3><p>Portfolio overview.</p></div><span className="portfolio-total">Portfolio value <strong>$10,000.00</strong></span></div>
+          <div className="portfolio-heading"><div><div className="eyebrow">MY PORTFOLIO</div><h3>Asset holdings</h3><p>Portfolio overview.</p></div><span className="portfolio-total">Portfolio value <strong>{(Number(profile?.virtual_balance||0)+assetBalances.reduce((sum,a)=>sum+Number(a.quantity)*Number(marketQuotes.find(q=>q.pair===`${a.asset}/USDT`)?.last_price||0),0)).toLocaleString(undefined,{style:"currency",currency:"USD",maximumFractionDigits:2})}</strong></span></div>
           <div className="holdings-grid">
-            {[["BTC","Bitcoin","0.0842","$5,672.60","+2.41%"],["ETH","Ethereum","0.82","$2,887.88","+1.82%"],["USDT","Tether","1,439.52","$1,439.52","0.00%"]].map((a)=><div className="holding-card" key={a[0]}><span className={"coin coin-"+a[0].toLowerCase()}>{a[0].slice(0,1)}</span><div className="holding-name"><strong>{a[1]}</strong><small>{a[0]}</small></div><div className="holding-amount"><strong>{a[2]} {a[0]}</strong><small>{a[3]}</small></div><b className="positive">{a[4]}</b></div>)}
+            {assetBalances.map((a)=><div className="holding-card" key={a.asset}><span className={"coin coin-"+a.asset.toLowerCase()}>{a.asset.slice(0,1)}</span><div className="holding-name"><strong>{a.asset}</strong><small>{a.asset}</small></div><div className="holding-amount"><strong>{Number(a.quantity).toLocaleString(undefined,{maximumFractionDigits:8})} {a.asset}</strong><small>{(Number(a.quantity)*Number(marketQuotes.find(q=>q.pair===`${a.asset}/USDT`)?.last_price||0)).toLocaleString(undefined,{style:"currency",currency:"USD",maximumFractionDigits:2})}</small></div><b className="positive">Holding</b></div>)}
+            {assetBalances.length===0 && <p className="muted">No asset holdings yet. Completed spot purchases will appear here.</p>}
           </div>
         </div>
         <div className="trading-workspace">
@@ -273,7 +303,7 @@ function App() {
             <div className="trade-form">
               <label>Trading pair<select value={tradeAsset} onChange={e=>setTradeAsset(e.target.value)}><option value="BTC">BTC / USDT</option><option value="ETH">ETH / USDT</option><option value="BNB">BNB / USDT</option><option value="SOL">SOL / USDT</option><option value="BTS">BTS / INR</option></select></label>
               <div className="trade-direction"><button className={tradeSide==="buy"?"buy active":"buy"} onClick={()=>setTradeSide("buy")}>Buy</button><button className={tradeSide==="sell"?"sell active":"sell"} onClick={()=>setTradeSide("sell")}>Sell</button></div>
-              {tradeMode==="spot" ? <label>Order type<select><option>Market order</option><option>Limit order</option></select></label> : <label>Duration<select value={tradeDuration} onChange={e=>setTradeDuration(e.target.value)}><option value="30">30 seconds</option><option value="60">60 seconds</option><option value="120">120 seconds</option><option value="180">3 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select></label>}
+              {tradeMode==="spot" ? <label>Order type<select value={spotOrderType} onChange={e=>setSpotOrderType(e.target.value)}><option value="market">Market order</option><option value="limit">Limit order</option></select></label> : <label>Duration<select value={tradeDuration} onChange={e=>setTradeDuration(e.target.value)}><option value="30">30 seconds</option><option value="60">60 seconds</option><option value="120">120 seconds</option><option value="180">3 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select></label>}
               <label>Trade amount (USDT)<input type="number" min="1" step="0.01" value={tradeAmount} onChange={e=>setTradeAmount(e.target.value)}/></label>
               <div className="trade-estimate"><span>Estimated order value</span><strong>$ {Math.max(0,Number(tradeAmount)||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</strong><small>Order validation and execution are being prepared.</small></div>
               <button className={"button trade-submit "+(tradeSide==="buy"?"trade-buy":"trade-sell")} onClick={()=>{setShowConfirm(true);setTradeNotice("");}}>Review {tradeSide} order</button>
