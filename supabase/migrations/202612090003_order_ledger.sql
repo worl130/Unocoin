@@ -564,14 +564,17 @@ begin
   end if;
   if v_order.status <> 'open' then raise exception 'Order has already been settled or closed'; end if;
   if v_order.expires_at > now() then raise exception 'Order duration has not finished'; end if;
+  if p_outcome = 'loss' and abs(p_pnl) > v_order.amount then
+    raise exception 'Loss amount cannot exceed the order stake';
+  end if;
 
-  -- The stake was debited when the order opened. Return principal only for a win or draw.
+  -- The stake was debited at opening. Settlement returns the unused stake plus any profit.
   if p_outcome = 'win' then
     v_credit := v_order.amount + p_pnl;
   elsif p_outcome = 'draw' then
     v_credit := v_order.amount;
   else
-    v_credit := 0;
+    v_credit := greatest(0,v_order.amount + p_pnl);
   end if;
 
   if v_credit > 0 then
@@ -585,10 +588,18 @@ begin
     result_price=p_result_price, settled_by=v_admin, settled_at=now(), updated_at=now()
     where id=p_order_id returning * into v_order;
 
-  insert into public.account_ledger(user_id,order_id,entry_type,amount,balance_after,note,created_by)
-  values (v_order.user_id,p_order_id,
-    case when p_pnl > 0 then 'trade_profit' when p_pnl < 0 then 'trade_loss' else 'order_refund' end,
-    v_credit,v_balance,coalesce(p_note,'Order result recorded'),v_admin);
+  if p_outcome = 'win' then
+    insert into public.account_ledger(user_id,order_id,entry_type,amount,balance_after,note,created_by)
+    values (v_order.user_id,p_order_id,'order_refund',v_order.amount,v_balance-p_pnl,'Stake returned',v_admin);
+    insert into public.account_ledger(user_id,order_id,entry_type,amount,balance_after,note,created_by)
+    values (v_order.user_id,p_order_id,'trade_profit',p_pnl,v_balance,coalesce(p_note,'Profit recorded'),v_admin);
+  elsif v_credit > 0 then
+    insert into public.account_ledger(user_id,order_id,entry_type,amount,balance_after,note,created_by)
+    values (v_order.user_id,p_order_id,'order_refund',v_credit,v_balance,coalesce(p_note,'Remaining stake returned'),v_admin);
+  else
+    insert into public.account_ledger(user_id,order_id,entry_type,amount,balance_after,note,created_by)
+    values (v_order.user_id,p_order_id,'trade_loss',0,v_balance,coalesce(p_note,'Stake lost'),v_admin);
+  end if;
 
   return v_order;
 end;
