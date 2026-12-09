@@ -160,3 +160,11 @@
 
 .cancel-order{justify-self:end;border:1px solid #ff7f8b55;background:#ff7f8b12;color:#ff9aa4;border-radius:6px;padding:6px 10px;font-size:10px;cursor:pointer}
 .cancel-order:disabled{opacity:.5;cursor:wait}
+
+
+.guidance-controls textarea{width:100%;min-height:70px;resize:vertical;padding:10px;background:#0a1523;border:1px solid #34445a;border-radius:8px;color:#edf3fc;font:inherit;font-size:11px}
+.guidance-controls select[multiple]{min-height:110px}
+.account-guidance-feed{display:grid;gap:8px;margin:16px 0}
+.account-guidance-item{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 15px;background:linear-gradient(110deg,#14283a,#101d2c);border:1px solid #3bd6b238;border-radius:9px;color:#dce8f6;font-size:11px}
+.account-guidance-item strong{color:var(--mint);letter-spacing:.8px}
+.account-guidance-item small{margin-left:auto;color:#8292a7;font-size:9px}
