@@ -39,6 +39,7 @@ function App() {
   const [guideNotice, setGuideNotice] = useState("");
   const [orders, setOrders] = useState([]);
   const [tradeBusy, setTradeBusy] = useState(false);
+  const [clockNow, setClockNow] = useState(Date.now());
 
   useEffect(() => {
     if (!supabase) return;
@@ -57,6 +58,7 @@ function App() {
 
   const markets = useMemo(() => sampleMarkets.filter((row) => row.join(" ").toLowerCase().includes(query.toLowerCase())), [query]);
   useEffect(() => { if (session?.user) loadOrders(); else setOrders([]); }, [session]);
+  useEffect(() => { const timer = window.setInterval(() => setClockNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
 
   async function submitAuth(e) {
     e.preventDefault(); setBusy(true); setNotice("");
@@ -240,7 +242,7 @@ function App() {
             {orders.map(order => <div className="position-row" key={order.id}>
               <span><strong>{order.pair}</strong><small>{order.side.toUpperCase()} · {order.product_type === "duration" ? `${order.duration_seconds}s` : order.product_type}</small></span>
               <span><strong>{Number(order.amount).toLocaleString(undefined,{maximumFractionDigits:2})} USDT</strong><small>Entry {Number(order.entry_price).toLocaleString(undefined,{maximumFractionDigits:6})}</small></span>
-              <span className="position-status">{order.status === "open" && order.expires_at ? "ACTIVE" : order.status.toUpperCase()}</span>
+              <span className="position-status">{order.status === "open" && order.expires_at ? (() => { const left = Math.max(0, Math.ceil((new Date(order.expires_at).getTime() - clockNow) / 1000)); return left > 0 ? `ACTIVE · ${String(Math.floor(left/60)).padStart(2,"0")}:${String(left%60).padStart(2,"0")}` : "AWAITING RESULT"; })() : order.status.toUpperCase()}</span>
             </div>)}
             {orders.length === 0 && <p className="muted">Your positions will appear here.</p>}
           </div>
