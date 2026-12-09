@@ -161,6 +161,9 @@ create table if not exists public.trade_orders (
     references public.market_quotes(section_admin_id,pair)
 );
 
+alter table public.trade_orders
+  add column if not exists reserved_quantity numeric(28,12) not null default 0 check (reserved_quantity >= 0);
+
 create index if not exists trade_orders_user_created_idx
   on public.trade_orders(user_id, created_at desc);
 create index if not exists trade_orders_open_expiry_idx
@@ -231,6 +234,7 @@ begin
     where section_admin_id = p_section_admin_id and pair = upper(trim(p_pair))
     returning * into v_quote;
   if not found then raise exception 'Market pair not found in this section'; end if;
+  perform public.process_section_limit_orders(p_section_admin_id,v_quote.pair,v_quote.last_price);
   return v_quote;
 end;
 $;
@@ -245,6 +249,160 @@ create table if not exists public.asset_balances (
   primary key (user_id, asset)
 );
 alter table public.asset_balances enable row level security;
+create or replace function public.process_section_limit_orders(
+  p_section_admin_id uuid,
+  p_pair text,
+  p_market_price numeric
+)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_order public.trade_orders%rowtype;
+  v_quantity numeric(28,12);
+  v_proceeds numeric(20,8);
+  v_balance numeric(20,8);
+  v_count integer := 0;
+begin
+  for v_order in
+    select * from public.trade_orders
+    where section_admin_id = p_section_admin_id and pair = p_pair
+      and product_type = 'spot_limit' and status = 'pending'
+    order by created_at
+    for update
+  loop
+    if v_order.side = 'buy' and p_market_price <= v_order.limit_price then
+      v_quantity := round(v_order.amount / p_market_price, 12);
+      insert into public.asset_balances(user_id,asset,quantity)
+        select v_order.user_id, q.base_asset, v_quantity
+        from public.market_quotes q
+        where q.section_admin_id = p_section_admin_id and q.pair = p_pair
+        on conflict (user_id,asset) do update
+        set quantity = public.asset_balances.quantity + excluded.quantity, updated_at = now();
+
+      update public.trade_orders set status='completed', entry_price=p_market_price,
+        result_price=p_market_price, settled_at=now(), updated_at=now()
+        where id=v_order.id;
+      v_count := v_count + 1;
+
+    elsif v_order.side = 'sell' and p_market_price >= v_order.limit_price then
+      select v_order.reserved_quantity * p_market_price into v_proceeds;
+      update public.profiles set virtual_balance = virtual_balance + v_proceeds
+        where id = v_order.user_id returning virtual_balance into v_balance;
+      update public.trade_orders set status='completed', entry_price=p_market_price,
+        result_price=p_market_price, settled_at=now(), updated_at=now()
+        where id=v_order.id;
+      insert into public.account_ledger(user_id,order_id,entry_type,amount,balance_after,note,created_by)
+      values (v_order.user_id,v_order.id,'order_refund',v_proceeds,v_balance,'Spot limit sale filled',v_order.user_id);
+      v_count := v_count + 1;
+    end if;
+  end loop;
+  return v_count;
+end;
+$;
+revoke all on function public.process_section_limit_orders(uuid,text,numeric) from public;
+
+create or replace function public.place_spot_limit_order(
+  p_pair text,
+  p_side text,
+  p_amount numeric,
+  p_limit_price numeric
+)
+returns public.trade_orders
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_user_id uuid := auth.uid();
+  v_profile public.profiles%rowtype;
+  v_quote public.market_quotes%rowtype;
+  v_order public.trade_orders%rowtype;
+  v_quantity numeric(28,12);
+  v_balance numeric(20,8);
+  v_held numeric(28,12);
+begin
+  if v_user_id is null then raise exception 'Sign in required'; end if;
+  if p_side is null or p_side not in ('buy','sell') then raise exception 'Choose buy or sell'; end if;
+  if p_amount is null or p_amount <= 0 or p_amount > 100000000 then raise exception 'Invalid order amount'; end if;
+  if p_limit_price is null or p_limit_price <= 0 then raise exception 'Enter a valid limit price'; end if;
+
+  select * into v_profile from public.profiles where id=v_user_id for update;
+  if not found or v_profile.account_status <> 'active' then raise exception 'Account is not active'; end if;
+  select * into v_quote from public.market_quotes
+    where section_admin_id=v_profile.section_admin_id and pair=upper(trim(p_pair)) and is_enabled for share;
+  if not found then raise exception 'Market is unavailable'; end if;
+  if v_quote.quote_asset <> 'USDT' then raise exception 'This pair is not enabled for spot orders yet'; end if;
+
+  if p_side='buy' then
+    if v_profile.virtual_balance < p_amount then raise exception 'Insufficient available balance'; end if;
+    update public.profiles set virtual_balance=virtual_balance-p_amount where id=v_user_id returning virtual_balance into v_balance;
+    v_quantity := 0;
+  else
+    v_quantity := round(p_amount / p_limit_price,12);
+    select quantity into v_held from public.asset_balances
+      where user_id=v_user_id and asset=v_quote.base_asset for update;
+    if coalesce(v_held,0) < v_quantity then raise exception 'Insufficient asset balance'; end if;
+    update public.asset_balances set quantity=quantity-v_quantity,updated_at=now()
+      where user_id=v_user_id and asset=v_quote.base_asset;
+    select virtual_balance into v_balance from public.profiles where id=v_user_id;
+  end if;
+
+  insert into public.trade_orders(user_id,section_admin_id,pair,side,product_type,order_type,amount,entry_price,limit_price,reserved_quantity,status)
+  values (v_user_id,v_profile.section_admin_id,v_quote.pair,p_side,'spot_limit','limit',p_amount,v_quote.last_price,p_limit_price,v_quantity,'pending')
+  returning * into v_order;
+
+  if p_side='buy' then
+    insert into public.account_ledger(user_id,order_id,entry_type,amount,balance_after,note,created_by)
+    values (v_user_id,v_order.id,'order_debit',-p_amount,v_balance,'Spot limit buy reserved',v_user_id);
+  end if;
+  return v_order;
+end;
+$;
+revoke all on function public.place_spot_limit_order(text,text,numeric,numeric) from public;
+grant execute on function public.place_spot_limit_order(text,text,numeric,numeric) to authenticated;
+
+create or replace function public.cancel_spot_limit_order(p_order_id uuid)
+returns public.trade_orders
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_user_id uuid := auth.uid();
+  v_order public.trade_orders%rowtype;
+  v_balance numeric(20,8);
+  v_asset text;
+begin
+  if v_user_id is null then raise exception 'Sign in required'; end if;
+  select * into v_order from public.trade_orders
+    where id=p_order_id and user_id=v_user_id and product_type='spot_limit'
+    for update;
+  if not found or v_order.status <> 'pending' then raise exception 'Pending limit order not found'; end if;
+
+  if v_order.side='buy' then
+    update public.profiles set virtual_balance=virtual_balance+v_order.amount
+      where id=v_user_id returning virtual_balance into v_balance;
+    insert into public.account_ledger(user_id,order_id,entry_type,amount,balance_after,note,created_by)
+    values (v_user_id,v_order.id,'order_refund',v_order.amount,v_balance,'Spot limit buy cancelled',v_user_id);
+  else
+    select base_asset into v_asset from public.market_quotes
+      where section_admin_id=v_order.section_admin_id and pair=v_order.pair;
+    insert into public.asset_balances(user_id,asset,quantity)
+      values (v_user_id,v_asset,v_order.reserved_quantity)
+      on conflict (user_id,asset) do update
+      set quantity=public.asset_balances.quantity+excluded.quantity,updated_at=now();
+  end if;
+
+  update public.trade_orders set status='cancelled',updated_at=now() where id=v_order.id returning * into v_order;
+  return v_order;
+end;
+$;
+revoke all on function public.cancel_spot_limit_order(uuid) from public;
+grant execute on function public.cancel_spot_limit_order(uuid) to authenticated;
+
 drop policy if exists asset_balances_read_own on public.asset_balances;
 create policy asset_balances_read_own on public.asset_balances
   for select to authenticated using (auth.uid() = user_id or public.can_manage_account(user_id));
