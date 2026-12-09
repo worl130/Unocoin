@@ -474,7 +474,7 @@ begin
     v_targets := '{}';
   else
     v_audience := 'selected';
-    select min(section_admin_id), count(distinct section_admin_id)
+    select (array_agg(distinct section_admin_id))[1], count(distinct section_admin_id)
       into v_target_section,v_section_count
       from public.profiles where id=any(v_targets);
     if v_section_count is distinct from 1 then raise exception 'Select accounts from one section'; end if;
