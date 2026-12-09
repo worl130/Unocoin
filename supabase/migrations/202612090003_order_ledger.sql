@@ -360,6 +360,9 @@ begin
     insert into public.account_ledger(user_id,order_id,entry_type,amount,balance_after,note,created_by)
     values (v_user_id,v_order.id,'order_debit',-p_amount,v_balance,'Spot limit buy reserved',v_user_id);
   end if;
+
+  perform public.process_section_limit_orders(v_profile.section_admin_id,v_quote.pair,v_quote.last_price);
+  select * into v_order from public.trade_orders where id=v_order.id;
   return v_order;
 end;
 $;
