@@ -214,7 +214,7 @@ returns public.market_quotes
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_admin uuid := auth.uid();
   v_quote public.market_quotes%rowtype;
@@ -239,7 +239,7 @@ begin
   end if;
   return v_quote;
 end;
-$;
+$$;
 revoke all on function public.admin_update_market_quote(uuid,text,numeric,boolean) from public;
 grant execute on function public.admin_update_market_quote(uuid,text,numeric,boolean) to authenticated;
 
@@ -260,7 +260,7 @@ returns integer
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_order public.trade_orders%rowtype;
   v_quantity numeric(28,12);
@@ -303,7 +303,7 @@ begin
   end loop;
   return v_count;
 end;
-$;
+$$;
 revoke all on function public.process_section_limit_orders(uuid,text,numeric) from public;
 
 create or replace function public.place_spot_limit_order(
@@ -316,7 +316,7 @@ returns public.trade_orders
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_user_id uuid := auth.uid();
   v_profile public.profiles%rowtype;
@@ -365,7 +365,7 @@ begin
   select * into v_order from public.trade_orders where id=v_order.id;
   return v_order;
 end;
-$;
+$$;
 revoke all on function public.place_spot_limit_order(text,text,numeric,numeric) from public;
 grant execute on function public.place_spot_limit_order(text,text,numeric,numeric) to authenticated;
 
@@ -374,7 +374,7 @@ returns public.trade_orders
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_user_id uuid := auth.uid();
   v_order public.trade_orders%rowtype;
@@ -404,7 +404,7 @@ begin
   update public.trade_orders set status='cancelled',updated_at=now() where id=v_order.id returning * into v_order;
   return v_order;
 end;
-$;
+$$;
 revoke all on function public.cancel_spot_limit_order(uuid) from public;
 grant execute on function public.cancel_spot_limit_order(uuid) to authenticated;
 
@@ -422,7 +422,7 @@ returns public.trade_orders
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_user_id uuid := auth.uid();
   v_profile public.profiles%rowtype;
@@ -477,7 +477,7 @@ begin
 
   return v_order;
 end;
-$;
+$$;
 revoke all on function public.place_spot_market_order(text,text,numeric) from public;
 grant execute on function public.place_spot_market_order(text,text,numeric) to authenticated;
 
