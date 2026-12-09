@@ -40,6 +40,8 @@ function App() {
   const [orders, setOrders] = useState([]);
   const [tradeBusy, setTradeBusy] = useState(false);
   const [clockNow, setClockNow] = useState(Date.now());
+  const [sectionOrders, setSectionOrders] = useState([]);
+  const [settlementAmount, setSettlementAmount] = useState("10");
 
   useEffect(() => {
     if (!supabase) return;
@@ -58,6 +60,7 @@ function App() {
 
   const markets = useMemo(() => sampleMarkets.filter((row) => row.join(" ").toLowerCase().includes(query.toLowerCase())), [query]);
   useEffect(() => { if (session?.user) loadOrders(); else setOrders([]); }, [session]);
+  useEffect(() => { if (profile?.role === "admin") loadSectionOrders(); else setSectionOrders([]); }, [profile]);
   useEffect(() => { const timer = window.setInterval(() => setClockNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
 
   async function submitAuth(e) {
@@ -84,6 +87,29 @@ function App() {
   }
 
   async function signOut() { await supabase.auth.signOut(); setSession(null); setProfile(null); setStudents([]); setNotice("You have signed out."); }
+
+  async function loadSectionOrders() {
+    if (!supabase || profile?.role !== "admin") return;
+    const { data, error } = await supabase.from("trade_orders")
+      .select("id,user_id,pair,side,product_type,amount,entry_price,duration_seconds,expires_at,status,outcome,pnl,created_at")
+      .order("created_at", { ascending: false }).limit(50);
+    if (!error) setSectionOrders(data || []);
+  }
+
+  async function settleOrder(order, outcome) {
+    const profitLoss = outcome === "win" ? Math.abs(Number(settlementAmount)) : outcome === "loss" ? -Math.abs(Number(settlementAmount)) : 0;
+    setBusy(true);
+    try {
+      const { error } = await supabase.rpc("admin_settle_duration_order", {
+        p_order_id: order.id, p_outcome: outcome, p_pnl: profitLoss, p_result_price: null,
+        p_note: "Administrator recorded the result"
+      });
+      if (error) throw error;
+      setNotice("Position result saved.");
+      await Promise.all([loadSectionOrders(), loadStudents()]);
+    } catch (err) { setNotice(err.message || "Could not save the result."); }
+    finally { setBusy(false); }
+  }
 
   async function loadOrders() {
     if (!supabase || !session?.user) return;
@@ -293,6 +319,18 @@ function App() {
         </div>
         <div className="roster-head"><h3>Account roster</h3><button className="button button-outline" onClick={loadStudents} disabled={busy}><RefreshCw size={14}/> Refresh list</button></div>
         <div className="roster-list">{students.map(s=><div className="roster-row" key={s.id}><span><strong>{s.display_name || "Account"}</strong><small>{s.id.slice(0,8)}…</small></span><strong>{Number(s.virtual_balance || 0).toLocaleString()} USD</strong><span className="role-tag">{s.account_status}</span></div>)}{students.length===0 && <p className="muted">Select “Refresh list” to load accounts.</p>}</div>
+
+        <div className="roster-head"><h3>Section orders</h3><button className="button button-outline" onClick={loadSectionOrders} disabled={busy}><RefreshCw size={14}/> Refresh orders</button></div>
+        <div className="settlement-tools"><label>Result amount (USDT)<input type="number" min="0" step="0.01" value={settlementAmount} onChange={e=>setSettlementAmount(e.target.value)}/></label><small>Win adds this amount as profit. Loss records the stake as lost. Draw returns the stake.</small></div>
+        <div className="roster-list">
+          {sectionOrders.map(order=><div className="section-order-row" key={order.id}>
+            <span><strong>{order.pair} · {order.side.toUpperCase()}</strong><small>{order.id.slice(0,8)}… · {Number(order.amount).toFixed(2)} USDT · {order.status}</small></span>
+            {order.status === "open" && order.expires_at && new Date(order.expires_at).getTime() <= clockNow
+              ? <span className="settlement-actions"><button disabled={busy} onClick={()=>settleOrder(order,"win")}>Win</button><button disabled={busy} onClick={()=>settleOrder(order,"loss")}>Loss</button><button disabled={busy} onClick={()=>settleOrder(order,"draw")}>Draw</button></span>
+              : <strong className="position-status">{order.status === "open" ? "ACTIVE" : (order.outcome || order.status).toUpperCase()}</strong>}
+          </div>)}
+          {sectionOrders.length===0 && <p className="muted">No orders in this section yet.</p>}
+        </div>
       </section>}
 
       <section className="feature-grid section" id="features"><div className="section-heading"><div><div className="eyebrow">PLATFORM TOOLS</div><h2>Everything in one workspace</h2></div></div>
