@@ -256,9 +256,9 @@ declare
   v_balance numeric(20,8);
 begin
   if v_user_id is null then raise exception 'Sign in required'; end if;
-  if p_side not in ('buy','sell') then raise exception 'Choose buy or sell'; end if;
+  if p_side is null or p_side not in ('buy','sell') then raise exception 'Choose buy or sell'; end if;
   if p_amount is null or p_amount <= 0 or p_amount > 100000000 then raise exception 'Invalid order amount'; end if;
-  if p_duration_seconds not between 5 and 86400 then raise exception 'Duration is not available'; end if;
+  if p_duration_seconds is null or p_duration_seconds not between 5 and 86400 then raise exception 'Duration is not available'; end if;
 
   select * into v_profile from public.profiles where id = v_user_id for update;
   if not found or v_profile.account_status <> 'active' then raise exception 'Account is not active'; end if;
@@ -307,7 +307,7 @@ begin
   if v_admin is null or not exists (
     select 1 from public.profiles where id = v_admin and role = 'admin' and account_status = 'active'
   ) then raise exception 'Administrator access required'; end if;
-  if p_outcome not in ('win','loss','draw') then raise exception 'Invalid result'; end if;
+  if p_outcome is null or p_outcome not in ('win','loss','draw') then raise exception 'Invalid result'; end if;
   if p_pnl is null or abs(p_pnl) > 100000000 then raise exception 'Invalid result amount'; end if;
   if (p_outcome = 'win' and p_pnl <= 0) or (p_outcome = 'loss' and p_pnl >= 0) or (p_outcome = 'draw' and p_pnl <> 0) then
     raise exception 'Result amount does not match the selected outcome';
