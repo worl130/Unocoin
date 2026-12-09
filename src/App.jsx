@@ -38,6 +38,7 @@ function App() {
   const [guideAudience, setGuideAudience] = useState("all");
   const [guideNotice, setGuideNotice] = useState("");
   const [orders, setOrders] = useState([]);
+  const [marketQuotes, setMarketQuotes] = useState([]);
   const [tradeBusy, setTradeBusy] = useState(false);
   const [clockNow, setClockNow] = useState(Date.now());
   const [sectionOrders, setSectionOrders] = useState([]);
@@ -53,14 +54,23 @@ function App() {
   useEffect(() => {
     if (!supabase || !session?.user) { setProfile(null); return; }
     let active = true;
-    supabase.from("profiles").select("id,display_name,role,account_status,virtual_balance").eq("id", session.user.id).single()
+    supabase.from("profiles").select("id,display_name,role,account_status,virtual_balance,section_admin_id,is_main_admin").eq("id", session.user.id).single()
       .then(({ data, error }) => { if (active) { setProfile(data || null); if (error) setNotice(error.message); } });
     return () => { active = false; };
   }, [session]);
 
-  const markets = useMemo(() => sampleMarkets.filter((row) => row.join(" ").toLowerCase().includes(query.toLowerCase())), [query]);
+  const markets = useMemo(() => sampleMarkets.map((row) => {
+    const quote = marketQuotes.find((item) => item.pair === row[2]);
+    return quote ? [row[0], row[1], row[2], Number(quote.last_price).toLocaleString(undefined,{maximumFractionDigits:8}), row[4], row[5]] : row;
+  }).filter((row) => row.join(" ").toLowerCase().includes(query.toLowerCase())), [query, marketQuotes]);
   useEffect(() => { if (session?.user) loadOrders(); else setOrders([]); }, [session]);
   useEffect(() => { if (profile?.role === "admin") loadSectionOrders(); else setSectionOrders([]); }, [profile]);
+  useEffect(() => {
+    if (!supabase || !profile?.section_admin_id) { setMarketQuotes([]); return; }
+    supabase.from("market_quotes").select("pair,base_asset,quote_asset,last_price,is_enabled")
+      .eq("section_admin_id", profile.section_admin_id).eq("is_enabled", true)
+      .then(({ data }) => setMarketQuotes(data || []));
+  }, [profile?.section_admin_id]);
   useEffect(() => { const timer = window.setInterval(() => setClockNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
 
   async function submitAuth(e) {
@@ -136,7 +146,7 @@ function App() {
       setTradeNotice("Order started. Your position is now active.");
       await Promise.all([
         loadOrders(),
-        supabase.from("profiles").select("id,display_name,role,account_status,virtual_balance").eq("id", session.user.id).single()
+        supabase.from("profiles").select("id,display_name,role,account_status,virtual_balance,section_admin_id,is_main_admin").eq("id", session.user.id).single()
           .then(({ data: nextProfile }) => { if (nextProfile) setProfile(nextProfile); })
       ]);
     } catch (err) {
