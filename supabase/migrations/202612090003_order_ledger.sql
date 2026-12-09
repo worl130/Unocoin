@@ -18,16 +18,28 @@ update public.profiles
 set section_admin_id = id
 where role = 'admin' and section_admin_id is null;
 
+create or replace function public.can_manage_account(p_user_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.profiles admin_profile
+    join public.profiles account_profile on account_profile.id = p_user_id
+    where admin_profile.id = auth.uid()
+      and admin_profile.role = 'admin'
+      and admin_profile.account_status = 'active'
+      and (admin_profile.is_main_admin or account_profile.section_admin_id = auth.uid())
+  );
+$$;
+revoke all on function public.can_manage_account(uuid) from public;
+grant execute on function public.can_manage_account(uuid) to authenticated;
+
 drop policy if exists profiles_admin_read_roster on public.profiles;
 create policy profiles_admin_read_roster on public.profiles
-  for select to authenticated
-  using (
-    exists (
-      select 1 from public.profiles me
-      where me.id = auth.uid() and me.role = 'admin' and me.account_status = 'active'
-        and (me.is_main_admin or public.profiles.section_admin_id = auth.uid())
-    )
-  );
+  for select to authenticated using (public.can_manage_account(id));
 
 -- Assign every registration to the administrator who issued its invite.
 create or replace function public.handle_new_user()
@@ -142,11 +154,11 @@ create policy market_quotes_read_enabled on public.market_quotes
 
 drop policy if exists trade_orders_read_own on public.trade_orders;
 create policy trade_orders_read_own on public.trade_orders
-  for select to authenticated using (auth.uid() = user_id);
+  for select to authenticated using (auth.uid() = user_id or public.can_manage_account(user_id));
 
 drop policy if exists account_ledger_read_own on public.account_ledger;
 create policy account_ledger_read_own on public.account_ledger
-  for select to authenticated using (auth.uid() = user_id);
+  for select to authenticated using (auth.uid() = user_id or public.can_manage_account(user_id));
 
 revoke insert, update, delete on public.trade_orders from anon, authenticated;
 revoke insert, update, delete on public.account_ledger from anon, authenticated;
@@ -228,12 +240,9 @@ begin
 
   select * into v_order from public.trade_orders where id = p_order_id and product_type = 'duration' for update;
   if not found then raise exception 'Order not found'; end if;
-  if not exists (
-    select 1 from public.profiles owner_profile
-    join public.profiles admin_profile on admin_profile.id = v_admin
-    where owner_profile.id = v_order.user_id
-      and (admin_profile.is_main_admin or owner_profile.section_admin_id = v_admin)
-  ) then raise exception 'This account is outside your section'; end if;
+  if not public.can_manage_account(v_order.user_id) then
+    raise exception 'This account is outside your section';
+  end if;
   if v_order.status <> 'open' then raise exception 'Order has already been settled or closed'; end if;
   if v_order.expires_at > now() then raise exception 'Order duration has not finished'; end if;
 
