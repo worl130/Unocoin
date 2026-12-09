@@ -37,6 +37,9 @@ function App() {
   const [guideCommand, setGuideCommand] = useState("WAIT");
   const [guideAudience, setGuideAudience] = useState("all");
   const [guideNotice, setGuideNotice] = useState("");
+  const [guideText, setGuideText] = useState("");
+  const [guideTargets, setGuideTargets] = useState([]);
+  const [guidanceMessages, setGuidanceMessages] = useState([]);
   const [orders, setOrders] = useState([]);
   const [marketQuotes, setMarketQuotes] = useState([]);
   const [assetBalances, setAssetBalances] = useState([]);
@@ -72,6 +75,12 @@ function App() {
   useEffect(() => { if (session?.user) { loadOrders(); loadBalances(); } else { setOrders([]); setAssetBalances([]); } }, [session]);
   useEffect(() => { if (profile?.role === "admin") loadSectionOrders(); else setSectionOrders([]); }, [profile]);
   useEffect(() => {
+    if (!profile?.section_admin_id) { setGuidanceMessages([]); return; }
+    loadGuidance();
+    const timer = window.setInterval(loadGuidance, 5000);
+    return () => window.clearInterval(timer);
+  }, [profile?.section_admin_id]);
+  useEffect(() => {
     if (!supabase || !profile?.section_admin_id) { setMarketQuotes([]); return; }
     supabase.from("market_quotes").select("pair,base_asset,quote_asset,last_price,is_enabled")
       .eq("section_admin_id", profile.section_admin_id).eq("is_enabled", true)
@@ -103,6 +112,36 @@ function App() {
   }
 
   async function signOut() { await supabase.auth.signOut(); setSession(null); setProfile(null); setStudents([]); setNotice("You have signed out."); }
+
+  async function loadGuidance() {
+    if (!supabase || !profile?.section_admin_id) return;
+    const { data, error } = await supabase.from("guidance_messages")
+      .select("id,command,message,audience,created_at")
+      .eq("section_admin_id", profile.section_admin_id)
+      .order("created_at", { ascending: false }).limit(10);
+    if (!error) setGuidanceMessages(data || []);
+  }
+
+  async function publishGuidance() {
+    if (guideAudience === "selected" && guideTargets.length === 0) {
+      setGuideNotice("Select at least one account.");
+      return;
+    }
+    setBusy(true);
+    setGuideNotice("");
+    try {
+      const { error } = await supabase.rpc("publish_guidance", {
+        p_command: guideCommand,
+        p_message: guideText,
+        p_target_user_ids: guideAudience === "selected" ? guideTargets : []
+      });
+      if (error) throw error;
+      setGuideNotice("Instruction sent.");
+      setGuideText("");
+      await loadGuidance();
+    } catch (err) { setGuideNotice(err.message || "Could not send the instruction."); }
+    finally { setBusy(false); }
+  }
 
   async function loadSectionOrders() {
     if (!supabase || profile?.role !== "admin") return;
@@ -314,6 +353,7 @@ function App() {
       {session && <section className="section student-panel" id="trade">
         <div className="section-heading"><div><div className="eyebrow">ACCOUNT OVERVIEW</div><h2>Welcome, {profile?.display_name || session.user.email}</h2><p>Your account summary and portfolio balance.</p></div><span className="role-tag">{profile?.role === "admin" ? "Administrator" : "Account"}</span></div>
         <div className="student-summary"><div><span>Available balance</span><strong>{Number(profile?.virtual_balance || 0).toLocaleString(undefined,{maximumFractionDigits:2})} USD</strong></div><div><span>Account status</span><strong>{profile?.account_status || "active"}</strong></div><div><span>Account email</span><strong>{session.user.email}</strong></div></div>
+        {guidanceMessages.length>0 && <div className="account-guidance-feed">{guidanceMessages.slice(0,3).map(message=><div className="account-guidance-item" key={message.id}><strong>{message.command}</strong>{message.message && <span>{message.message}</span>}<small>{new Date(message.created_at).toLocaleString()}</small></div>)}</div>}
         <div className="portfolio-block">
           <div className="portfolio-heading"><div><div className="eyebrow">MY PORTFOLIO</div><h3>Asset holdings</h3><p>Portfolio overview.</p></div><span className="portfolio-total">Portfolio value <strong>{(Number(profile?.virtual_balance||0)+assetBalances.reduce((sum,a)=>sum+Number(a.quantity)*Number(marketQuotes.find(q=>q.pair===`${a.asset}/USDT`)?.last_price||0),0)).toLocaleString(undefined,{style:"currency",currency:"USD",maximumFractionDigits:2})}</strong></span></div>
           <div className="holdings-grid">
@@ -381,16 +421,18 @@ function App() {
         <div className="admin-overview">
           <div className="admin-metric"><span>Accounts in section</span><strong>{students.length || "—"}</strong><small>Refresh roster for latest count</small></div>
           <div className="admin-metric"><span>Market environment</span><strong className="positive">Ready to configure</strong><small>Section-specific market settings</small></div>
-          <div className="admin-metric"><span>Live guidance</span><strong>{guideCommand}</strong><small>{guideNotice ? "Latest local preview" : "No guidance preview published"}</small></div>
+          <div className="admin-metric"><span>Live guidance</span><strong>{guideCommand}</strong><small>{guideNotice ? "Latest instruction" : "No instruction sent"}</small></div>
         </div>
         <article className="guidance-card">
-          <div><div className="eyebrow">LIVE ACCOUNT GUIDANCE</div><h3>Guide the trading screen</h3><p>Choose an instruction and audience. Live delivery will be connected to account messaging.</p></div>
+          <div><div className="eyebrow">ACCOUNT GUIDANCE</div><h3>Send an instruction</h3><p>Publish an instruction to the entire section or selected accounts. It appears in their account workspace.</p></div>
           <div className="guidance-controls">
             <label>Instruction<select value={guideCommand} onChange={e=>setGuideCommand(e.target.value)}>{["BUY","SELL","HOLD","WAIT","STOP TRADING","RESUME TRADING","MARKET UPDATE","PRICE ALERT","SESSION STARTED","SESSION ENDED"].map(v=><option key={v}>{v}</option>)}</select></label>
-            <label>Audience<select value={guideAudience} onChange={e=>setGuideAudience(e.target.value)}><option value="all">Entire section</option><option value="selected">Selected accounts (selection UI pending)</option></select></label>
-            <button className="button button-primary" onClick={()=>setGuideNotice(guideCommand+" guidance prepared for "+(guideAudience==="all"?"the section":"selected accounts"))}>Preview instruction</button>
+            <label>Audience<select value={guideAudience} onChange={e=>{setGuideAudience(e.target.value);setGuideTargets([]);}}><option value="all">Entire section</option><option value="selected">Selected accounts</option></select></label>
+            {guideAudience==="selected" && <label>Accounts<select multiple value={guideTargets} onChange={e=>setGuideTargets(Array.from(e.target.selectedOptions).map(o=>o.value))}>{students.map(s=><option key={s.id} value={s.id}>{s.display_name || s.id.slice(0,8)}</option>)}</select></label>}
+            <label>Message (optional)<textarea value={guideText} onChange={e=>setGuideText(e.target.value)} maxLength={1000} placeholder="Add details for this instruction"/></label>
+            <button className="button button-primary" disabled={busy} onClick={publishGuidance}>Send instruction</button>
           </div>
-          {guideNotice && <div className="guidance-preview"><span className="pulse"/><strong>{guideNotice}</strong><small>Preview only — live delivery will be enabled with backend messaging.</small></div>}
+          {guideNotice && <div className="guidance-preview"><span className="pulse"/><strong>{guideNotice}</strong></div>}
         </article>
         <div className="admin-grid">
           <article className="admin-card"><h3><Activity size={18}/> Market prices</h3><p>Update the prices displayed in your section.</p>
