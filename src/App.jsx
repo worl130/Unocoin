@@ -353,7 +353,7 @@ function App() {
             {orders.map(order => <div className="position-row" key={order.id}>
               <span><strong>{order.pair}</strong><small>{order.side.toUpperCase()} · {order.product_type === "duration" ? `${order.duration_seconds}s` : order.product_type}</small></span>
               <span><strong>{Number(order.amount).toLocaleString(undefined,{maximumFractionDigits:2})} USDT</strong><small>Entry {Number(order.entry_price).toLocaleString(undefined,{maximumFractionDigits:6})}</small></span>
-              <span className="position-status">{order.status === "open" && order.expires_at ? (() => { const left = Math.max(0, Math.ceil((new Date(order.expires_at).getTime() - clockNow) / 1000)); return left > 0 ? `ACTIVE · ${String(Math.floor(left/60)).padStart(2,"0")}:${String(left%60).padStart(2,"0")}` : "AWAITING RESULT"; })() : order.status.toUpperCase()}</span>
+              <span className="position-status">{order.status === "open" && order.expires_at ? (() => { const left = Math.max(0, Math.ceil((new Date(order.expires_at).getTime() - clockNow) / 1000)); return left > 0 ? `ACTIVE · ${String(Math.floor(left/60)).padStart(2,"0")}:${String(left%60).padStart(2,"0")}` : "AWAITING RESULT"; })() : order.status === "completed" && order.outcome ? `${order.outcome.toUpperCase()} · ${Number(order.pnl||0).toFixed(2)} USDT` : order.status.toUpperCase()}</span>
               {order.status === "pending" && order.product_type === "spot_limit" && <button className="cancel-order" disabled={tradeBusy} onClick={()=>cancelOrder(order)}>Cancel</button>}
             </div>)}
             {orders.length === 0 && <p className="muted">Your positions will appear here.</p>}
