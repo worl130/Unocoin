@@ -81,10 +81,10 @@ function App() {
     return () => window.clearInterval(timer);
   }, [profile?.section_admin_id]);
   useEffect(() => {
-    if (!supabase || !profile?.section_admin_id) { setMarketQuotes([]); return; }
-    supabase.from("market_quotes").select("pair,base_asset,quote_asset,last_price,is_enabled")
-      .eq("section_admin_id", profile.section_admin_id).eq("is_enabled", true)
-      .then(({ data }) => setMarketQuotes(data || []));
+    if (!profile?.section_admin_id) { setMarketQuotes([]); return; }
+    loadMarketQuotes();
+    const timer = window.setInterval(loadMarketQuotes, 5000);
+    return () => window.clearInterval(timer);
   }, [profile?.section_admin_id]);
   useEffect(() => { const timer = window.setInterval(() => setClockNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
 
@@ -112,6 +112,14 @@ function App() {
   }
 
   async function signOut() { await supabase.auth.signOut(); setSession(null); setProfile(null); setStudents([]); setNotice("You have signed out."); }
+
+  async function loadMarketQuotes() {
+    if (!supabase || !profile?.section_admin_id) return;
+    const { data, error } = await supabase.from("market_quotes")
+      .select("pair,base_asset,quote_asset,last_price,is_enabled")
+      .eq("section_admin_id", profile.section_admin_id).eq("is_enabled", true);
+    if (!error) setMarketQuotes(data || []);
+  }
 
   async function loadGuidance() {
     if (!supabase || !profile?.section_admin_id) return;
@@ -168,10 +176,7 @@ function App() {
         p_enabled: true
       });
       if (error) throw error;
-      const { data } = await supabase.from("market_quotes")
-        .select("pair,base_asset,quote_asset,last_price,is_enabled")
-        .eq("section_admin_id", profile.section_admin_id).eq("is_enabled", true);
-      setMarketQuotes(data || []);
+      await loadMarketQuotes();
       setMarketNotice("Market price updated.");
     } catch (err) { setMarketNotice(err.message || "Could not update market price."); }
     finally { setBusy(false); }
