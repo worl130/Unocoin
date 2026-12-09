@@ -452,7 +452,7 @@ returns public.guidance_messages
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_admin uuid := auth.uid();
   v_section uuid;
@@ -481,7 +481,7 @@ begin
   returning * into v_row;
   return v_row;
 end;
-$;
+$$;
 revoke all on function public.publish_guidance(text,text,uuid[]) from public;
 grant execute on function public.publish_guidance(text,text,uuid[]) to authenticated;
 
