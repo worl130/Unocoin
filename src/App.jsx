@@ -43,6 +43,9 @@ function App() {
   const [clockNow, setClockNow] = useState(Date.now());
   const [sectionOrders, setSectionOrders] = useState([]);
   const [settlementAmount, setSettlementAmount] = useState("10");
+  const [marketPair, setMarketPair] = useState("BTC/USDT");
+  const [marketPrice, setMarketPrice] = useState("67420.50");
+  const [marketNotice, setMarketNotice] = useState("");
 
   useEffect(() => {
     if (!supabase) return;
@@ -104,6 +107,27 @@ function App() {
       .select("id,user_id,pair,side,product_type,amount,entry_price,duration_seconds,expires_at,status,outcome,pnl,created_at")
       .order("created_at", { ascending: false }).limit(50);
     if (!error) setSectionOrders(data || []);
+  }
+
+  async function saveMarketQuote(e) {
+    e.preventDefault();
+    setBusy(true);
+    setMarketNotice("");
+    try {
+      const { error } = await supabase.rpc("admin_update_market_quote", {
+        p_section_admin_id: profile.section_admin_id,
+        p_pair: marketPair,
+        p_price: Number(marketPrice),
+        p_enabled: true
+      });
+      if (error) throw error;
+      const { data } = await supabase.from("market_quotes")
+        .select("pair,base_asset,quote_asset,last_price,is_enabled")
+        .eq("section_admin_id", profile.section_admin_id).eq("is_enabled", true);
+      setMarketQuotes(data || []);
+      setMarketNotice("Market price updated.");
+    } catch (err) { setMarketNotice(err.message || "Could not update market price."); }
+    finally { setBusy(false); }
   }
 
   async function settleOrder(order, outcome) {
@@ -265,7 +289,7 @@ function App() {
             </div>
             <div className="trade-market-panel">
               <div className="market-panel-top"><span>{tradeAsset} / {tradeAsset==="BTS"?"INR":"USDT"}</span><span className="live-tag"><i/> MARKET WATCH</span></div>
-              <strong className="market-panel-price">{tradeAsset==="BTC"?"67,420.50":tradeAsset==="ETH"?"3,521.80":tradeAsset==="BNB"?"602.14":tradeAsset==="SOL"?"182.36":"3.842"}</strong>
+              <strong className="market-panel-price">{Number(marketQuotes.find(q=>q.pair===`${tradeAsset}/USDT`)?.last_price ?? (tradeAsset==="BTC"?67420.5:tradeAsset==="ETH"?3521.8:tradeAsset==="BNB"?602.14:tradeAsset==="SOL"?182.36:3.842)).toLocaleString(undefined,{maximumFractionDigits:8})}</strong>
               <span className="positive">+2.41% <small>Indicative movement</small></span>
               <div className="market-spark"><svg viewBox="0 0 420 120" preserveAspectRatio="none"><path d="M0 96 C25 88 34 100 58 76 S94 86 120 61 S155 75 184 48 S215 64 245 39 S282 52 310 28 S345 42 372 19 S400 24 420 8" fill="none" stroke="#43d6ac" strokeWidth="3"/></svg></div>
               <div className="market-panel-stats"><span>24h high <b>68,190.00</b></span><span>24h low <b>65,820.00</b></span><span>24h volume <b>1,284.6 BTC</b></span></div>
@@ -312,6 +336,14 @@ function App() {
           {guideNotice && <div className="guidance-preview"><span className="pulse"/><strong>{guideNotice}</strong><small>Preview only — live delivery will be enabled with backend messaging.</small></div>}
         </article>
         <div className="admin-grid">
+          <article className="admin-card"><h3><Activity size={18}/> Market prices</h3><p>Update the prices displayed in your section.</p>
+            <form className="stack-form" onSubmit={saveMarketQuote}>
+              <label>Market pair<select value={marketPair} onChange={e=>setMarketPair(e.target.value)}>{["BTC/USDT","ETH/USDT","BNB/USDT","SOL/USDT"].map(pair=><option key={pair}>{pair}</option>)}</select></label>
+              <label>Market price<input type="number" min="0.00000001" step="any" required value={marketPrice} onChange={e=>setMarketPrice(e.target.value)}/></label>
+              <button className="button button-primary" disabled={busy}>Save market price</button>
+            </form>
+            {marketNotice && <p className="notice">{marketNotice}</p>}
+          </article>
           <article className="admin-card"><h3><UserPlus size={18}/> Create account</h3><p>Create a new account and provide its login details securely.</p>
             <form className="stack-form" onSubmit={createStudent}>
               <label>Account name<input required value={studentForm.name} onChange={e=>setStudentForm({...studentForm,name:e.target.value})} placeholder="Full name"/></label>
