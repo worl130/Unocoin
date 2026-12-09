@@ -175,11 +175,6 @@ function App() {
 
   async function confirmOrder() {
     if (tradeMode === "spot") {
-      if (spotOrderType !== "market") {
-        setShowConfirm(false);
-        setTradeNotice("Limit order execution is being connected. Market orders are available now.");
-        return;
-      }
       setTradeBusy(true);
       setTradeNotice("");
       try {
@@ -323,7 +318,7 @@ function App() {
               <div className="trade-direction"><button className={tradeSide==="buy"?"buy active":"buy"} onClick={()=>setTradeSide("buy")}>Buy</button><button className={tradeSide==="sell"?"sell active":"sell"} onClick={()=>setTradeSide("sell")}>Sell</button></div>
               {tradeMode==="spot" ? <><label>Order type<select value={spotOrderType} onChange={e=>setSpotOrderType(e.target.value)}><option value="market">Market order</option><option value="limit">Limit order</option></select></label>{spotOrderType==="limit" && <label>Limit price (USDT)<input type="number" min="0.00000001" step="any" value={spotLimitPrice} onChange={e=>setSpotLimitPrice(e.target.value)}/></label>}</> : <label>Duration<select value={tradeDuration} onChange={e=>setTradeDuration(e.target.value)}><option value="30">30 seconds</option><option value="60">60 seconds</option><option value="120">120 seconds</option><option value="180">3 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select></label>}
               <label>Trade amount (USDT)<input type="number" min="1" step="0.01" value={tradeAmount} onChange={e=>setTradeAmount(e.target.value)}/></label>
-              <div className="trade-estimate"><span>Estimated order value</span><strong>$ {Math.max(0,Number(tradeAmount)||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</strong><small>Order validation and execution are being prepared.</small></div>
+              <div className="trade-estimate"><span>Estimated order value</span><strong>$ {Math.max(0,Number(tradeAmount)||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</strong><small>Calculated from your selected market and amount.</small></div>
               <button className={"button trade-submit "+(tradeSide==="buy"?"trade-buy":"trade-sell")} onClick={()=>{setShowConfirm(true);setTradeNotice("");}}>Review {tradeSide} order</button>
               {showConfirm && <div className="order-confirm-panel">
                 <div className="confirm-heading"><span className="eyebrow">ORDER REVIEW</span><strong>Confirm your {tradeSide.toUpperCase()} order</strong></div>
@@ -388,7 +383,7 @@ function App() {
         <div className="admin-grid">
           <article className="admin-card"><h3><Activity size={18}/> Market prices</h3><p>Update the prices displayed in your section.</p>
             <form className="stack-form" onSubmit={saveMarketQuote}>
-              <label>Market pair<select value={marketPair} onChange={e=>setMarketPair(e.target.value)}>{["BTC/USDT","ETH/USDT","BNB/USDT","SOL/USDT"].map(pair=><option key={pair}>{pair}</option>)}</select></label>
+              <label>Market pair<select value={marketPair} onChange={e=>{setMarketPair(e.target.value);const q=marketQuotes.find(item=>item.pair===e.target.value);if(q)setMarketPrice(String(q.last_price));}}>{["BTC/USDT","ETH/USDT","BNB/USDT","SOL/USDT"].map(pair=><option key={pair}>{pair}</option>)}</select></label>
               <label>Market price<input type="number" min="0.00000001" step="any" required value={marketPrice} onChange={e=>setMarketPrice(e.target.value)}/></label>
               <button className="button button-primary" disabled={busy}>Save market price</button>
             </form>
